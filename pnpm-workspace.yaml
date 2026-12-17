@@ -1,0 +1,13 @@
+packages:
+  - .
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  unrs-resolver: true
+
+# agora-agents 2.21.0 is the first release with Rime Prism.
+# While the dependency is a local file: link this entry is unused; it lets the
+# fresh 2.21.0 release install once package.json points at it.
+minimumReleaseAgeExclude:
+  - agora-agents@2.21.0

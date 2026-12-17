@@ -1,0 +1,98 @@
+# 03 Code Map
+
+> Directory-level ownership map and where to change behavior safely.
+
+## Top-Level Layout
+
+```text
+AGENTS.md            Contributor entry point
+CLAUDE.md            Pointer to AGENTS.md
+app/                 Next.js routes + API handlers
+components/          Client UI and RTC/RTM lifecycle
+lib/                 Shared helpers and server-side helpers
+scripts/             Verification and doctor helpers
+docs/                Human-oriented guides
+docs/ai/             Progressive disclosure docs (this system)
+public/              Static assets and branding
+types/               Shared TypeScript route/component contracts
+```
+
+## API Route Ownership (`app/api`)
+
+- `generate-agora-token/route.ts`: builds RTC+RTM token via `buildTokenWithRtm`.
+- `invite-agent/route.ts`: validates input/env (`rimeConfigFromEnv`), builds the agent with `buildRimePrismAgent`, starts the session.
+- `stop-conversation/route.ts`: stops the agent through `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with a ConvoAI token; handles idempotent already-stopping cases.
+
+## Client Ownership (`components`)
+
+- `LandingPage.tsx`: pre-call shell, token/invite/RTM bootstrap, conversation mount/unmount.
+- `ConversationComponent.tsx`: RTC join, mic publish, toolkit init, transcript/metrics/issues state.
+- `QuickstartConversationLayout.tsx`: in-call framing and slots.
+- `QuickstartTranscriptPanel.tsx`: live transcript panel.
+- `QuickstartPipelineMetrics.tsx`: one Rime Prism stage chip from the metrics stream (`TTFB`, via `lib/metric-labels.ts`).
+- `ConnectionStatusPanel.tsx` + `ConversationErrorCard.tsx`: issue rendering/severity.
+
+## Shared Logic (`lib`)
+
+- `agora.ts`: default constants (`DEFAULT_AGENT_UID`).
+- `agent-config.ts`: pure config, no SDK calls. `rimeConfigFromEnv` (requires `RIME_API_KEY`, `RIME_VOICE` default `aurora`), `DEFAULT_RIME_VOICE`, `EMMA_PROMPT`, `GREETING`.
+- `agent.ts`: `buildRimePrismAgent(client, rime)`, the `Agent` with RTM, metrics, `mllm_direct_audio` and the `RimePrism` MLLM.
+- `metric-labels.ts`: `describeMetric` / `formatMetricName`; labels `ttfb` as `TTFB` with a tooltip that it is not end-to-end latency.
+- `*.test.ts`: unit tests run by `pnpm test` (`node --test` via `tsx`).
+- `conversation.ts`: transcript normalization, spacing cleanup, timestamp normalization, visualizer state mapping.
+
+## Validation and Tooling
+
+- `scripts/verify-api-contracts.ts`: imports route handlers and validates contract behavior.
+- `scripts/doctor.mjs`: local setup checks consumed by `pnpm run doctor`.
+- `tailwind.config.ts`: includes `agora-agent-uikit` dist classes in content scan.
+
+## Fast File Lookup
+
+- Change agent prompt/greeting/default voice -> `lib/agent-config.ts`.
+- Change agent parameters or MLLM options -> `lib/agent.ts`.
+- Change pre-call openers -> `components/QuickstartPreCallCard.tsx` (`OPENERS`).
+- Change metric labels -> `lib/metric-labels.ts`.
+- Change token policy/channel naming -> `app/api/generate-agora-token/route.ts`.
+- Change transcript mapping behavior -> `lib/conversation.ts` + `components/ConversationComponent.tsx`.
+- Change session bootstrap UX -> `components/LandingPage.tsx`.
+
+## Additional Component Roles
+
+- `QuickstartPreCallCard.tsx`: start CTA, pre-call messaging and the "Try saying" openers.
+- `QuickstartConversationLayout.tsx`: shared in-call composition shell.
+- `MicrophoneSelector.tsx`: input-device selection UI.
+- `ConnectionStatusPanel.tsx`: summary + detailed connection issue panel.
+- `ErrorBoundary.tsx`: runtime guardrail for conversation subtree.
+
+## Type Contract Locations
+
+- `types/conversation.ts`: request/response payloads and component prop types.
+- `types/env.d.ts`: typed environment variable expectations.
+- `types/jsx.d.ts` and `react-jsx.d.ts`: JSX typing support details.
+
+## Static and Styling Assets
+
+- `public/*`: icons, logos, and heading SVG assets used in pre-call/in-call experience.
+- `app/globals.css` and `styles/globals.css`: baseline theme/layout styles.
+- `tailwind.config.ts`: utility class scan and theme extension.
+
+## Verification Path Mapping
+
+- API contract behavior test: `scripts/verify-api-contracts.ts`.
+- Unit tests and the SDK start body: `lib/*.test.ts` (`pnpm test`, `DRY_RUN=1 pnpm test`).
+- Environment and prerequisites check: `scripts/doctor.mjs`.
+- Aggregate check chain: `pnpm run verify` script in `package.json`.
+
+## Ownership Boundaries
+
+- `components/` owns client runtime lifecycle and UI state.
+- `app/api/` owns privileged operations needing app certificate.
+- `lib/` owns reusable helpers.
+- `docs/` owns human-facing implementation narrative and runbooks.
+
+## Related Deep Dives
+
+- [conversation_lifecycle.md](L2/conversation_lifecycle.md) — Cross-file call path during start/stop.
+- [from_scratch_bootstrap.md](L2/from_scratch_bootstrap.md) — Official baseline map for recreating the Rime Prism recipe in another app.
+- [transcript_pipeline.md](L2/transcript_pipeline.md) — Mapping and rendering flow from toolkit events.
