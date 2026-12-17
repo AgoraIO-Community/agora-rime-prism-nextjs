@@ -115,7 +115,7 @@ Edit `ADA_PROMPT` in `lib/agent-config.ts`. The prompt follows Rime's [Prism pro
 
 - Speech rules come first: plain conversational sentences, no markdown, lists or symbols, and short replies.
 - Behaviour is described, not quoted: Prism tends to repeat phrases that appear in quotes in its instructions (`lib/agent-config.test.ts` rejects double quotes in the prompt).
-- Ada does not re-introduce herself or repeat earlier answers, answers briefly when the caller only reacts, and explains what she is only if asked, and only once.
+- Ada does not re-introduce herself or repeat earlier answers, answers briefly when the caller only reacts, and explains the demo setup whenever the caller asks about it, without volunteering it otherwise.
 
 Prism has no tools, internet access or live data; keep the instruction to decline lookups such as the weather and offer to talk about Agora voice agents (`lib/agent-config.test.ts` checks for it).
 
