@@ -14,9 +14,9 @@
 ```text
 Browser UI (LandingPage + ConversationComponent)
   -> GET /api/generate-agora-token
-  -> POST /api/invite-agent
-  -> RTC join/publish mic
-  -> RTM subscribe + AgoraVoiceAI events
+  -> in parallel: POST /api/invite-agent | RTM login + subscribe
+  -> RTC join/publish mic (after the conversation view mounts)
+  -> AgoraVoiceAI events (after RTC join)
   -> POST /api/stop-conversation
 
 Next.js API routes
@@ -50,7 +50,7 @@ Agora Cloud
 - Session bootstrap: `LandingPage` (`agoraData`, `rtmClient`, loading/error flags).
 - RTC transport and mic: `ConversationComponent` + `agora-rtc-react` hooks.
 - Transcript + agent state: `AgoraVoiceAI` events mapped through `lib/conversation.ts`.
-- Metrics and connection issues: `AGENT_METRICS`, `MESSAGE_ERROR`, `SAL_STATUS`, RTM fallback parsing.
+- Metrics and connection issues: `AGENT_METRICS`, `MESSAGE_ERROR`, `AGENT_ERROR`, `MESSAGE_SAL_STATUS`, RTM fallback parsing.
 
 ## External Dependencies
 

@@ -25,7 +25,7 @@ Primary pipeline:
 
 ## Why `INTERRUPTED` Must Stay in History
 
-If the first agent turn is interrupted and omitted, `messageList` can remain empty and transcript auto-open logic may never engage. Keeping interrupted turns preserves user-visible causality.
+If the first agent turn is interrupted and omitted, `messageList` stays empty and that turn is never shown. Keeping interrupted turns preserves user-visible causality.
 
 ## Agent Visualizer Mapping
 

@@ -12,20 +12,23 @@ This recipe issues **one** token string per request that carries both RTC and RT
 
 ```ts
 const EXPIRATION_TIME_IN_SECONDS = 3600;
-const uid = parsedUidFromQuery > 0 ? parsedUidFromQuery : generateUid();
-const channel = parsedChannelFromQuery ?? randomChannelName();
+const uid = Number.isNaN(parsedUid) || parsedUid <= 0
+  ? Math.floor(Math.random() * 9_999_000) + 1000
+  : parsedUid;
+const channelName = searchParams.get('channel') || generateChannelName();
+const expirationTime = Math.floor(Date.now() / 1000) + EXPIRATION_TIME_IN_SECONDS;
 
 const token = RtcTokenBuilder.buildTokenWithRtm(
-  appId,
-  appCertificate,
-  channel,
-  String(uid),
-  role,
-  EXPIRATION_TIME_IN_SECONDS,
-  EXPIRATION_TIME_IN_SECONDS,
+  APP_ID,
+  APP_CERTIFICATE,
+  channelName,
+  uid.toString(),
+  RtcRole.PUBLISHER,
+  expirationTime,
+  expirationTime,
 );
 
-return NextResponse.json({ token, uid: String(uid), channel });
+return NextResponse.json({ token, uid: uid.toString(), channel: channelName });
 ```
 
 Notes:
@@ -74,7 +77,7 @@ Why two fetches?
 
 - `200` status.
 - Response includes `token`, `uid`, `channel`, and `uid=0` returns a generated non-zero UID.
-- The mock was called with the expected arity (8 args).
+- The mock received the requested channel and the UID as a string (arguments 3 and 4), and for `uid=0` the generated UID.
 
 If you change the builder signature or expiry, update the harness.
 

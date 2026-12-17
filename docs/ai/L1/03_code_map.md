@@ -11,7 +11,6 @@ app/                 Next.js routes + API handlers
 components/          Client UI and RTC/RTM lifecycle
 lib/                 Shared helpers and server-side helpers
 scripts/             Verification and doctor helpers
-docs/                Human-oriented guides
 docs/ai/             Progressive disclosure docs (this system)
 public/              Static assets and branding
 types/               Shared TypeScript route/component contracts
@@ -25,7 +24,7 @@ types/               Shared TypeScript route/component contracts
 
 ## Client Ownership (`components`)
 
-- `LandingPage.tsx`: pre-call shell, token/invite/RTM bootstrap, conversation mount/unmount.
+- `LandingPage.tsx`: pre-call shell, token fetch then invite + RTM bootstrap in parallel, conversation mount/unmount.
 - `ConversationComponent.tsx`: RTC join, mic publish, toolkit init, transcript/metrics/issues state.
 - `QuickstartConversationLayout.tsx`: in-call framing and slots.
 - `QuickstartTranscriptPanel.tsx`: live transcript panel.
@@ -89,7 +88,7 @@ types/               Shared TypeScript route/component contracts
 - `components/` owns client runtime lifecycle and UI state.
 - `app/api/` owns privileged operations needing app certificate.
 - `lib/` owns reusable helpers.
-- `docs/` owns human-facing implementation narrative and runbooks.
+- `README.md` and `docs/ai/` own the implementation narrative and runbooks.
 
 ## Related Deep Dives
 

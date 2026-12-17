@@ -53,7 +53,7 @@ Add a voice agent backed by Rime Prism (a speech-to-speech model from Rime) to a
 npm install agora-agents@^2.21.0 agora-token
 ```
 
-Until 2.21.0 is published, this repo's `package.json` links a local SDK checkout (`"agora-agents": "file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts"`, with a built `dist/`). When the release is out, switch it to `"agora-agents": "^2.21.0"` and run `pnpm install`. `pnpm-workspace.yaml` already excludes `agora-agents@2.21.0` from `minimumReleaseAge`.
+Until 2.21.0 is published, this repo's `package.json` (and `pnpm-lock.yaml`) links a local SDK checkout (`"agora-agents": "file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts"`, with a built `dist/`). A fresh clone cannot `pnpm install` unless that checkout exists at that path relative to the repo. When the release is out, or to install without the checkout, switch it to `"agora-agents": "^2.21.0"` and run `pnpm install`. `pnpm-workspace.yaml` already excludes `agora-agents@2.21.0` from `minimumReleaseAge`.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ Run this recipe as is:
 agora init my-rime-agent --recipe agora-rime-prism-nextjs
 cd my-rime-agent
 # add RIME_API_KEY to .env.local
-pnpm install
+pnpm install   # needs the linked SDK checkout, or the published agora-agents@^2.21.0
 pnpm run dev
 ```
 
@@ -82,7 +82,7 @@ To add the agent to your own app, copy the three route handlers, `lib/agent-conf
 
 ## Architecture
 
-- Browser: `components/LandingPage.tsx` fetches the token, logs in to RTM, and calls the invite and stop routes. `components/ConversationComponent.tsx` joins RTC, publishes the microphone, and subscribes to transcript, state, metrics and error events through `AgoraVoiceAI`.
+- Browser: `components/LandingPage.tsx` fetches the token, then calls the invite route and logs in to RTM in parallel, and calls the stop route on end. `components/ConversationComponent.tsx` joins RTC, publishes the microphone, and subscribes to transcript, state, metrics and error events through `AgoraVoiceAI`.
 - Server routes under `app/api/`: `generate-agora-token`, `invite-agent`, `stop-conversation`.
 - Agent config: `lib/agent-config.ts` (env parsing, prompt, greeting) and `lib/agent.ts` (`buildRimePrismAgent`).
 - Agora: RTC carries audio, RTM carries events, Conversational AI Engine runs the agent. Rime Prism is served through Agora's preview endpoint.
@@ -90,9 +90,9 @@ To add the agent to your own app, copy the three route handlers, `lib/agent-conf
 Flow:
 
 1. The browser calls `GET /api/generate-agora-token` and gets `{ token, uid, channel }`. One token covers RTC and RTM.
-2. The browser logs in to RTM, subscribes to the channel, joins RTC and publishes the microphone.
-3. The browser calls `POST /api/invite-agent` with `{ requester_id, channel_name }`.
-4. The route reads `RIME_API_KEY` and `RIME_VOICE`, builds the agent with `RimePrism` and starts a session that listens only to the requesting UID. The SDK sends it to the preview endpoint.
+2. In parallel, the browser calls `POST /api/invite-agent` with `{ requester_id, channel_name }` and logs in to RTM and subscribes to the channel. A failed invite is non-fatal (the call view opens with a warning); an RTM failure aborts the start.
+3. The route reads `RIME_API_KEY` and `RIME_VOICE`, builds the agent with `RimePrism` and starts a session that listens only to the requesting UID. The SDK sends it to the preview endpoint.
+4. Once both finish, the browser mounts the conversation view, joins RTC, publishes the microphone and initializes `AgoraVoiceAI` after the join succeeds.
 5. Transcript, state, metrics and error events arrive over RTM.
 6. On end, the browser calls `POST /api/stop-conversation` with the `agent_id`; the route stops it through the preview route.
 
@@ -126,7 +126,7 @@ The route replaces missing, non-numeric or zero UIDs with a random one and gener
 
 ```ts
 export const DEFAULT_RIME_VOICE = 'aurora';
-export const ADA_PROMPT = `You are Ada, an agentic developer advocate from Agora. ...`;
+export const ADA_PROMPT = `Everything you say is heard by the caller as speech; ... You are Ada, an agentic developer advocate from Agora. ...`;
 export const GREETING = "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?";
 
 export function rimeConfigFromEnv(env: Env): RimeConfig {
@@ -139,7 +139,17 @@ export function rimeConfigFromEnv(env: Env): RimeConfig {
 }
 ```
 
-The prompt makes Ada an agentic developer advocate from Agora. Prism has no tools, internet access or live data, so the prompt tells it to decline lookups such as the weather, news, prices, scores or today's date, and to offer to talk about Agora voice agents. It also keeps replies to one or two short sentences.
+The prompt makes Ada an agentic developer advocate from Agora. Prism has no tools, internet access or live data, so the prompt tells it to decline lookups such as the weather, news, prices or today's date, and to offer to talk about Agora voice agents. It also keeps most replies to one or two short sentences.
+
+### Prompting Prism
+
+The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting):
+
+- **Speech rules come first.** Everything Ada says is heard, not read, so the prompt opens with how to speak: plain conversational sentences, no markdown, lists or symbols, and short replies.
+- **Describe behaviour instead of quoting phrases.** Prism tends to repeat phrases that appear in quotes in its instructions, so the prompt says what Ada should do rather than giving her lines to say.
+- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. She explains what she is (Rime's Prism speech-to-speech model running on Agora) only if asked, and only once. She has no tools or live data, and the prompt says so.
+
+The prompt is where you change the persona: edit `ADA_PROMPT` and `GREETING` in [`lib/agent-config.ts`](../../lib/agent-config.ts). Keep the speech rules at the top, and describe any new behaviour rather than quoting lines for Ada to say.
 
 ### The agent (`lib/agent.ts`)
 
@@ -183,7 +193,7 @@ const session = agent.createSession({
   agentUid: String(DEFAULT_AGENT_UID), // 123456, shared with the client
   remoteUids: [requester_id], // only listen to this user
   enableStringUid: false,
-  idleTimeout: 30,
+  idleTimeout: 30, // seconds the agent stays after the remoteUids caller(s) leave
   expiresIn: ExpiresIn.hours(1),
 });
 const agentId = await session.start();
@@ -203,7 +213,7 @@ Run `DRY_RUN=1 pnpm test` to print the resolved start request without calling Ag
 
 ### Direct audio
 
-`parameters.mllm_direct_audio: true` sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250-300 ms from the time between the end of the caller's speech and the agent's first audio. It needs `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off, and no SIP or telephony. It is fixed when the agent starts; an update call cannot change it.
+`parameters.mllm_direct_audio: true` sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250–300 ms from the time between the end of the caller's speech and the agent's first audio. It needs `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off, and no SIP or telephony. It is fixed when the agent starts; an update call cannot change it.
 
 ### Turn-taking
 
@@ -252,7 +262,7 @@ The route treats a `404` or an "already in the process of shutting down" error a
 
 ## The client
 
-- Fetch the token, then create the RTM client with the App ID and the token's `uid`, then `rtm.login({ token })` and `rtm.subscribe(channel)`. Do this before mounting the conversation so `AgoraVoiceAI` can subscribe immediately.
+- Fetch the token, then, in parallel with the invite call, create the RTM client with the App ID and the token's `uid`, then `rtm.login({ token })` and `rtm.subscribe(channel)`. Do this before mounting the conversation so `AgoraVoiceAI` can subscribe immediately.
 - Join RTC with `useJoin` from `agora-rtc-react` using the same token, channel and numeric UID, and publish with `useLocalMicrophoneTrack` and `usePublish`.
 - After joining, call `AgoraVoiceAI.init({ rtcEngine, rtmEngine, renderMode: TranscriptHelperMode.TEXT })`, register `TRANSCRIPT_UPDATED`, `AGENT_STATE_CHANGED`, `AGENT_METRICS`, `MESSAGE_ERROR` and `AGENT_ERROR` handlers, then call `ai.subscribeMessage(channel)`.
 - StrictMode guards (from `AGENTS.md`):
@@ -297,7 +307,7 @@ In the running app:
 ## Gotchas
 
 - Rime Prism needs `agora-agents` 2.21.0 or later. Older SDKs have no `RimePrism` and no automatic preview routing.
-- One concurrent session per Rime API key: a second start fails (HTTP `429` from the agent start, or the agent never joins). Stop the other session, or wait about 30 s for it to time out, and retry.
+- One concurrent session per Rime API key. A second start can be rejected (for example with HTTP `429`; `/api/invite-agent` returns it as `500` with the upstream error message), or the agent never joins. End the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave the channel, then retry.
 - `client.stopAgent` does not stop these agents. Use `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with a ConvoAI token.
 - Never expose `NEXT_AGORA_APP_CERTIFICATE` or `RIME_API_KEY` to the client. Only `NEXT_PUBLIC_AGORA_APP_ID` is public. Keep `agora-agents` out of client bundles.
 - Keep `RtcTokenBuilder.buildTokenWithRtm`. An RTC-only token breaks RTM login and transcripts.

@@ -12,14 +12,14 @@
 ## Transcript Pitfalls
 
 - Not remapping toolkit `uid="0"` causes user turns to render as agent turns.
-- Dropping `INTERRUPTED` from message history can keep transcript panel from auto-opening on first interrupted turn.
+- Dropping `INTERRUPTED` from message history can leave `messageList` empty, so an interrupted first agent turn is never shown.
 - Skipping punctuation/timestamp normalization creates inconsistent transcript readability and issue time ordering.
 
 ## Agent Startup Pitfalls
 
 - Missing `NEXT_PUBLIC_AGORA_APP_ID`/`NEXT_AGORA_APP_CERTIFICATE` yields hard 500s on token/invite/stop routes.
 - Missing or blank `RIME_API_KEY` yields a 500 on the invite route: `RIME_API_KEY is required: add your Rime API key to .env.local`.
-- One concurrent session per Rime API key: a second start fails (HTTP `429` from the agent start, or the agent never joins). Stop the other session, or wait about 30 s for it to time out, and retry.
+- One concurrent session per Rime API key. A second start can be rejected (for example with HTTP `429`; the invite route returns it as `500` with the upstream error message), or the agent never joins. End the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave, then retry.
 - Rime Prism needs `agora-agents` 2.21.0+; older SDKs have no `RimePrism` and no automatic preview routing.
 - `client.stopAgent` targets production and cannot stop Prism agents; keep `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with a ConvoAI token.
 - `parameters.mllm_direct_audio` is fixed when the agent starts; an update call cannot change it. It needs `server_vad`, mono audio, SAL off and no SIP.
@@ -30,8 +30,9 @@
 
 - Server VAD ends the caller's turn at short pauses; a long mid-sentence pause can make Prism answer early.
 - Short backchannels such as "mm-hm" do not cut the agent's reply; a clear interruption such as "wait, stop" does.
-- Prism has no tools or live data, so it declines weather, news, prices, scores and today's date. This is expected, not a bug.
+- Prism has no tools or live data, so it declines weather, news, prices and today's date. This is expected, not a bug.
 - The `ttfb` metric is agent-internal and can read a few milliseconds. Never present it as end-to-end latency.
+- Prism tends to repeat phrases quoted in its instructions. Describe behaviour in `ADA_PROMPT` instead of quoting lines, and keep the rules against re-introducing herself or repeating earlier answers (an earlier prompt caused a repetition loop).
 
 ## Frontend Lifecycle Pitfalls
 

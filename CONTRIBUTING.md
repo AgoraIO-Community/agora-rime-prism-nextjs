@@ -7,8 +7,10 @@ Thank you for your interest in contributing! This document provides guidelines f
 ### Prerequisites
 
 - Node.js 22 or higher (see `engines` in `package.json`)
-- pnpm 8.x or higher
+- pnpm 10 or higher
 - An Agora account with Conversational AI enabled
+- A Rime API key
+- The local `agora-agents` SDK checkout that `package.json` links (see "SDK version" in `README.md`), until `agora-agents` 2.21.0 is published
 
 ### Development Setup
 
@@ -24,6 +26,8 @@ cd agora-rime-prism-nextjs
 ```bash
 pnpm install
 ```
+
+This needs the linked SDK checkout at `../../../SDK_workspace/previews/rime-prism/agora-agents-ts` (relative to the repo) with a built `dist/`, or a switch to the published `agora-agents@^2.21.0`.
 
 3. Set up your environment variables:
 

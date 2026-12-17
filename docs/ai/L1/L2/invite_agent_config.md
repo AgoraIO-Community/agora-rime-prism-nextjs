@@ -78,7 +78,7 @@ Rime Prism is a preview model. The SDK routes every session whose `mllm.vendor` 
 
 ## Direct Audio
 
-`parameters.mllm_direct_audio: true` sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250-300 ms from the time between the end of the caller's speech and the agent's first audio. Requirements: `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off, and no SIP or telephony; this session meets them. It is fixed when the agent starts and an update call cannot change it. The SDK never turns it on by itself.
+`parameters.mllm_direct_audio: true` sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250–300 ms from the time between the end of the caller's speech and the agent's first audio. Requirements: `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off, and no SIP or telephony; this session meets them. It is fixed when the agent starts and an update call cannot change it. The SDK never turns it on by itself.
 
 ## Session Options
 
@@ -103,7 +103,7 @@ const agentId = await session.start();
 | `agentUid` | The UID the agent occupies in the channel, shared through `lib/agora.ts`. |
 | `remoteUids` | Restricts the agent to the requester's UID. |
 | `enableStringUid` | `false`: numeric UIDs. |
-| `idleTimeout` | Seconds the session stays up after the user leaves the channel. |
+| `idleTimeout` | How long (30 seconds here) the agent stays in the channel after the caller(s) in `remoteUids` leave. |
 | `expiresIn` | Hard ceiling on session length, mirrors the 1-hour RTC token. |
 | `debug` | Logs Agora REST API calls to the console when `true`. |
 
@@ -111,7 +111,13 @@ const agentId = await session.start();
 
 ### Change the prompt
 
-Edit `ADA_PROMPT` in `lib/agent-config.ts`. Prism has no tools, internet access or live data; keep the instruction to decline lookups such as the weather and offer to talk about Agora voice agents (`lib/agent-config.test.ts` checks for it). Keep replies short: this is a voice conversation.
+Edit `ADA_PROMPT` in `lib/agent-config.ts`. The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/prism/prompting):
+
+- Speech rules come first: plain conversational sentences, no markdown, lists or symbols, and short replies.
+- Behaviour is described, not quoted: Prism tends to repeat phrases that appear in quotes in its instructions (`lib/agent-config.test.ts` rejects double quotes in the prompt).
+- Ada does not re-introduce herself or repeat earlier answers, answers briefly when the caller only reacts, and explains what she is only if asked, and only once.
+
+Prism has no tools, internet access or live data; keep the instruction to decline lookups such as the weather and offer to talk about Agora voice agents (`lib/agent-config.test.ts` checks for it).
 
 ### Change the greeting
 
@@ -163,7 +169,7 @@ pnpm run typecheck
 | `400 channel_name and requester_id are required` | Browser sent an empty body or wrong field names. |
 | `500 RIME_API_KEY is required: ...` | `RIME_API_KEY` missing or blank in env. |
 | `500 Missing required environment variable: ...` | `NEXT_PUBLIC_AGORA_APP_ID` or `NEXT_AGORA_APP_CERTIFICATE` missing. |
-| Second session fails (HTTP `429`, or agent never joins) | One concurrent session per Rime API key; stop the other or wait about 30 s. |
+| Second session fails (`500` with the upstream error, for example HTTP `429`, or the agent never joins) | One concurrent session per Rime API key; end the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave. |
 | Agent joins but never speaks | Invalid `RIME_API_KEY` or unknown `RIME_VOICE`. |
 | Agent answers before the caller finishes | Server VAD ends the turn at short pauses. |
 | Agent state stuck on `IDLE` | `enable_rtm: true` missing or RTM client not subscribed yet. |

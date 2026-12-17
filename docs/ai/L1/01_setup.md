@@ -9,7 +9,7 @@
 - Agora CLI (`agora`) for project binding and environment bootstrap.
 - Agora project with Conversational AI enabled.
 - A Rime API key.
-- `agora-agents` 2.21.0+ (first release with `RimePrism`). Until it is published, `package.json` links a local SDK checkout (`file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts`) that must have a built `dist/`.
+- `agora-agents` 2.21.0+ (first release with `RimePrism`). Until it is published, `package.json` and `pnpm-lock.yaml` link a local SDK checkout (`file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts`) that must have a built `dist/`. A fresh clone cannot `pnpm install` unless that checkout exists at that path, or until the dependency is switched to the published `agora-agents@^2.21.0`.
 
 Install the Agora CLI from the [Agora CLI repository](https://github.com/AgoraIO-Community/cli), then verify with `agora --help`.
 
@@ -24,7 +24,7 @@ Install the Agora CLI from the [Agora CLI repository](https://github.com/AgoraIO
 agora init my-rime-agent --recipe agora-rime-prism-nextjs   # clone + writes .env.local with the Agora keys
 cd my-rime-agent
 # add RIME_API_KEY to .env.local
-pnpm install
+pnpm install   # needs the linked SDK checkout, or the published agora-agents@^2.21.0
 agora project doctor --deep
 ```
 
@@ -34,6 +34,7 @@ Manual path:
 2. `cp env.local.example .env.local`
 3. `agora project env write .env.local` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
 4. Fill in `RIME_API_KEY`.
+5. `pnpm install` (same SDK caveat as above).
 
 Run `cp` first: `agora project env write` on a clone without an env file writes only the two Agora keys.
 
@@ -80,7 +81,7 @@ Requires env/project binding:
 ## Local Run Notes
 
 - App + API routes run at `http://localhost:3000`.
-- Session starts from `QuickstartPreCallCard` (`Try it now`) and bootstraps token + RTM + invite flow.
+- Session starts from `QuickstartPreCallCard` (`Start Conversation`): token fetch, then agent invite and RTM login/subscribe in parallel, then the conversation view mounts and joins RTC.
 - If transcript or agent join fails, first run `agora project doctor --deep`.
 
 ## CI Expectations
@@ -100,7 +101,7 @@ Requires env/project binding:
 | `verify` fails at doctor | Project not bound | `agora project use` output | Re-bind project and rewrite `.env.local` |
 | Mic publishes but no agent response | Agent start failed | UI warning (`agentJoinError`) | Inspect `/api/invite-agent` response |
 | Invite returns `RIME_API_KEY is required` | Key missing or blank | `.env.local` | Add `RIME_API_KEY`, restart the dev server |
-| Second session fails (HTTP `429` or agent never joins) | One concurrent session per Rime API key | Other open sessions | Stop the other session or wait about 30 s, then retry |
+| Second session fails (invite returns `500` with the upstream error, for example HTTP `429`, or the agent never joins) | One concurrent session per Rime API key | Other open sessions | End the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave, then retry |
 
 ## Local-Only vs Deploy-Specific
 

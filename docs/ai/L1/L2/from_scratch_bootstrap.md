@@ -29,9 +29,9 @@ Implement these pieces in order:
 1. Create a Next.js App Router project with React, TypeScript, Tailwind, and the Agora dependencies from `package.json`. Use `agora-agents` 2.21.0 or later (`RimePrism`).
 2. Add `env.local.example` with `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE`, and `RIME_API_KEY` (optional `RIME_VOICE`, default `aurora`).
 3. Implement `GET /api/generate-agora-token` with `RtcTokenBuilder.buildTokenWithRtm`; return `{ token, uid, channel }` and replace invalid or zero UIDs.
-4. Implement `POST /api/invite-agent` with `AgoraClient`, `Agent`, `RimePrism` (sends `vendor: rime`) via `withMllm`, RTM enabled, metrics enabled, `parameters.mllm_direct_audio: true`, and `{ requester_id, channel_name }` input. Validate `RIME_API_KEY` before calling Agora (`lib/agent-config.ts`, `lib/agent.ts`).
+4. Implement `POST /api/invite-agent` with `AgoraClient`, `Agent`, `RimePrism` (sends `vendor: rime`; write the prompt per Rime's Prism prompting guide, see `../../RECIPE.md`) via `withMllm`, RTM enabled, metrics enabled, `parameters.mllm_direct_audio: true`, and `{ requester_id, channel_name }` input. Validate `RIME_API_KEY` before calling Agora (`lib/agent-config.ts`, `lib/agent.ts`).
 5. Implement `POST /api/stop-conversation` with `createPreviewRoute(client, [PreviewFeatures.RimePrism])` and a ConvoAI token, plus idempotent already-stopping/not-found handling.
-6. Implement `LandingPage` to fetch token, start the agent, log into RTM, subscribe to the channel, mount the conversation, renew tokens, and log out RTM on end.
+6. Implement `LandingPage` to fetch the token, then start the agent and log into RTM and subscribe to the channel in parallel, then mount the conversation; also renew tokens and log out RTM on end.
 7. Implement `ConversationComponent` with StrictMode-safe `isReady`, `useJoin`, `useLocalMicrophoneTrack`, `usePublish`, `AgoraVoiceAI.init`, event subscriptions, token renewal, and hook-owned teardown.
 8. Implement transcript helpers that remap `uid="0"` to the local RTC UID, normalize spacing/timestamps, keep `INTERRUPTED`, and render `IN_PROGRESS` separately.
 9. Add API contract verification for token, invite (Rime Prism `/join` body and preview routing, missing-key 500) and the preview-routed stop, plus unit tests for config and metric labels.
