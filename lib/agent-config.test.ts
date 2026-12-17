@@ -22,11 +22,12 @@ test('RIME_VOICE defaults to aurora and is trimmed', () => {
   assert.equal(rimeConfigFromEnv({ RIME_API_KEY: 'key', RIME_VOICE: ' custom ' }).voice, 'custom');
 });
 
-test('prompt is the Ada persona, declines live lookups and guides pronunciation', () => {
+test('prompt is the Ada persona, declines live lookups and avoids repetition', () => {
   assert.match(ADA_PROMPT, /You are Ada, an agentic developer advocate from Agora/);
-  assert.match(ADA_PROMPT, /Rime's Prism model/);
-  assert.match(ADA_PROMPT, /PRIZ-um/);
-  assert.match(ADA_PROMPT, /no tools, no internet access, and no live data/);
+  assert.match(ADA_PROMPT, /Rime's Prism speech-to-speech model/);
+  assert.match(ADA_PROMPT, /do not introduce yourself again/);
+  assert.doesNotMatch(ADA_PROMPT, /"/, "quoted phrases get repeated by Prism");
+  assert.match(ADA_PROMPT, /no tools, internet access or live data/);
   assert.match(ADA_PROMPT, /weather/);
   assert.match(ADA_PROMPT, /one or two short sentences/);
 });

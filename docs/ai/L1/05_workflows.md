@@ -25,7 +25,7 @@ Typical edits:
 - Shared agent UID (`DEFAULT_AGENT_UID` in `lib/agora.ts`).
 - Pre-call openers (`OPENERS` in `components/QuickstartPreCallCard.tsx`).
 
-Prism has no tools or live data; keep the Ada persona, the "Rime's Prism model" pronunciation note, and the instruction to decline lookups such as the weather (`lib/agent-config.test.ts` checks for it).
+Prism has no tools or live data; keep the Ada persona, the speech rules at the top, the rule against re-introducing herself or repeating answers, no quoted phrases (Prism tends to repeat any phrase quoted in its instructions), and the instruction to decline lookups such as the weather (`lib/agent-config.test.ts` checks for it).
 
 Validation path:
 

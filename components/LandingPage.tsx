@@ -275,6 +275,7 @@ export default function LandingPage() {
               width={86}
               height={24}
               priority
+              style={{ width: "auto" }}
               className="h-6 w-auto hover:opacity-80 transition-opacity translate-y-1"
             />
             <span className="sr-only">Agora</span>
