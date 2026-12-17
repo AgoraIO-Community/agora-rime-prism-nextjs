@@ -259,7 +259,7 @@ async function verifyInviteAgentJoinBody() {
 
     const mllm = props.mllm;
     assert(mllm, 'join properties should contain mllm');
-    // GREETING and EMMA_PROMPT live in lib/agent-config.ts; assert they are non-empty.
+    // GREETING and ADA_PROMPT live in lib/agent-config.ts; assert they are non-empty.
     assert(
       typeof mllm.greeting_message === 'string' && mllm.greeting_message,
       'mllm.greeting_message should be a non-empty string',

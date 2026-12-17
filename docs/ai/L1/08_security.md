@@ -30,7 +30,7 @@
 
 ## Agent Behavior Safety
 
-- The prompt (`EMMA_PROMPT`) tells the agent it has no tools, internet or live data, to decline lookups such as the weather, to say when it is unsure and never to invent facts.
+- The prompt (`ADA_PROMPT`) tells the agent it has no tools, internet or live data, to decline lookups such as the weather, to say when it is unsure and never to invent facts.
 - Rime Prism has no tools, so the agent cannot take actions or fetch data on the caller's behalf.
 
 ## Operational Security Practices

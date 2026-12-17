@@ -63,7 +63,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 
 - `app/api/generate-agora-token/route.ts`: issues RTC + RTM tokens for the browser user.
 - `app/api/invite-agent/route.ts`: validates the request and env (`rimeConfigFromEnv`), builds the agent with `buildRimePrismAgent` and starts the session.
-- `lib/agent-config.ts`: `RIME_API_KEY` / `RIME_VOICE` parsing (`rimeConfigFromEnv`, `DEFAULT_RIME_VOICE`), `EMMA_PROMPT` and `GREETING`; edit here for prompt, greeting or default voice.
+- `lib/agent-config.ts`: `RIME_API_KEY` / `RIME_VOICE` parsing (`rimeConfigFromEnv`, `DEFAULT_RIME_VOICE`), `ADA_PROMPT` and `GREETING`; edit here for prompt, greeting or default voice.
 - `lib/agent.ts`: `buildRimePrismAgent`, the `Agent` with RTM, metrics, `mllm_direct_audio` and the `RimePrism` MLLM.
 - `app/api/stop-conversation/route.ts`: stops the agent session through the preview route (`createPreviewRoute` plus a ConvoAI token).
 - `components/LandingPage.tsx`: session bootstrap, RTM setup, provider wiring, and conversation lifecycle.

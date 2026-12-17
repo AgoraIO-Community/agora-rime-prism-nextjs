@@ -1,5 +1,5 @@
 import { Agent, type AgoraClient, RimePrism } from 'agora-agents';
-import { EMMA_PROMPT, GREETING, type RimeConfig } from '@/lib/agent-config';
+import { ADA_PROMPT, GREETING, type RimeConfig } from '@/lib/agent-config';
 
 /**
  * Builds the Rime Prism speech-to-speech agent.
@@ -31,7 +31,7 @@ export function buildRimePrismAgent(client: AgoraClient, rime: RimeConfig): Agen
     new RimePrism({
       apiKey: rime.apiKey,
       voice: rime.voice,
-      instructions: EMMA_PROMPT,
+      instructions: ADA_PROMPT,
       greetingMessage: GREETING,
     }),
   );

@@ -126,8 +126,8 @@ The route replaces missing, non-numeric or zero UIDs with a random one and gener
 
 ```ts
 export const DEFAULT_RIME_VOICE = 'aurora';
-export const EMMA_PROMPT = `You are Emma, a friendly voice companion ...`;
-export const GREETING = "Hi, I'm Emma. What's on your mind today?";
+export const ADA_PROMPT = `You are Ada, an agentic developer advocate from Agora. ...`;
+export const GREETING = "Hi there! I'm Ada from Agora. What would you like to know about building voice agents?";
 
 export function rimeConfigFromEnv(env: Env): RimeConfig {
   const apiKey = (env.RIME_API_KEY ?? '').trim();
@@ -139,7 +139,7 @@ export function rimeConfigFromEnv(env: Env): RimeConfig {
 }
 ```
 
-The prompt makes Emma a friendly conversational companion. Prism has no tools, internet access or live data, so the prompt tells it to decline lookups such as the weather, news, prices, scores or today's date, and to steer back to conversation. It also keeps replies to one or two short sentences.
+The prompt makes Ada an agentic developer advocate from Agora. Prism has no tools, internet access or live data, so the prompt tells it to decline lookups such as the weather, news, prices, scores or today's date, and to offer to talk about Agora voice agents. It also keeps replies to one or two short sentences.
 
 ### The agent (`lib/agent.ts`)
 
@@ -160,7 +160,7 @@ export function buildRimePrismAgent(client: AgoraClient, rime: RimeConfig): Agen
     new RimePrism({
       apiKey: rime.apiKey, // RIME_API_KEY
       voice: rime.voice, // RIME_VOICE, default 'aurora'
-      instructions: EMMA_PROMPT, // sent as the first mllm.messages entry
+      instructions: ADA_PROMPT, // sent as the first mllm.messages entry
       greetingMessage: GREETING,
     }),
   );
@@ -263,11 +263,11 @@ The route treats a `404` or an "already in the process of shutting down" error a
   - Do not set `reactStrictMode: false`.
 - Remap the toolkit's `uid="0"` (the local user) to the local RTC UID, and keep `INTERRUPTED` turns in the message list; filter only `IN_PROGRESS`.
 - Renew tokens by fetching a fresh token and calling `client.renewToken` and `rtmClient.renewToken`.
-- The pre-call card suggests conversational openers under "Try saying" (`OPENERS` in `components/QuickstartPreCallCard.tsx`): "Help me plan a relaxing weekend.", "I'm nervous about an interview. Can we practise?", "What's a good book to read on a long flight?".
+- The pre-call card suggests voice-agent questions under "Try saying" (`OPENERS` in `components/QuickstartPreCallCard.tsx`): "How does an Agora voice agent work?", "What's the difference between speech-to-speech and a cascading pipeline?", "Which vendors can I use?".
 
 ## Customize
 
-- Prompt and greeting: edit `EMMA_PROMPT` and `GREETING` in `lib/agent-config.ts`. Keep the instruction to decline live lookups.
+- Prompt and greeting: edit `ADA_PROMPT` and `GREETING` in `lib/agent-config.ts`. Keep the instruction to decline live lookups.
 - Voice: set `RIME_VOICE`, or change `DEFAULT_RIME_VOICE`.
 - `RimePrism` options and `parameters`: `lib/agent.ts`.
 - Region: change `Area.US` in the invite and stop routes together (`Area.EU`, `Area.AP`).

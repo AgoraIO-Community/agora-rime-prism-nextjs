@@ -44,7 +44,7 @@ Agent start (`/join`, sent by the SDK): preview endpoint with `agora-feature: av
   "api_key": "<RIME_API_KEY>",
   "params": { "voice": "aurora" },
   "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<EMMA_PROMPT>" }],
+  "messages": [{ "role": "system", "content": "<ADA_PROMPT>" }],
   "greeting_message": "<GREETING>"
 }
 ```

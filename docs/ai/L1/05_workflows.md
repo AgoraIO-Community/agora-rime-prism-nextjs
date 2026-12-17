@@ -18,14 +18,14 @@ Target files: `lib/agent-config.ts` and `lib/agent.ts`.
 
 Typical edits:
 
-- System prompt (`EMMA_PROMPT` in `lib/agent-config.ts`).
+- System prompt (`ADA_PROMPT` in `lib/agent-config.ts`).
 - Greeting (`GREETING` in `lib/agent-config.ts`).
 - Default voice (`DEFAULT_RIME_VOICE`, or set `RIME_VOICE`).
 - `RimePrism` options and `parameters` (`lib/agent.ts`).
 - Shared agent UID (`DEFAULT_AGENT_UID` in `lib/agora.ts`).
 - Pre-call openers (`OPENERS` in `components/QuickstartPreCallCard.tsx`).
 
-Prism has no tools or live data; keep the prompt conversational and keep the instruction to decline lookups such as the weather (`lib/agent-config.test.ts` checks for it).
+Prism has no tools or live data; keep the Ada persona, the "Rime's Prism model" pronunciation note, and the instruction to decline lookups such as the weather (`lib/agent-config.test.ts` checks for it).
 
 Validation path:
 

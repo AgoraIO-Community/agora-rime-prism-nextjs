@@ -1,6 +1,6 @@
 # agora-rime-prism-nextjs
 
-A Next.js voice agent on Rime Prism, a speech-to-speech model from [Rime](https://rime.ai), running on Agora Conversational AI Engine. You talk, the agent (Emma, a friendly conversational companion) answers in a Rime voice, and the page shows a live transcript, agent state and the `TTFB` metric that Prism reports. Built with the [`agora-agents`](https://www.npmjs.com/package/agora-agents) TypeScript SDK and its `RimePrism` vendor.
+A Next.js voice agent on Rime Prism, a speech-to-speech model from [Rime](https://rime.ai), running on Agora Conversational AI Engine. You talk, the agent (Ada, an agentic developer advocate from Agora) answers in a Rime voice, and the page shows a live transcript, agent state and the `TTFB` metric that Prism reports. Built with the [`agora-agents`](https://www.npmjs.com/package/agora-agents) TypeScript SDK and its `RimePrism` vendor.
 
 Rime Prism is a preview model. The SDK routes every session whose MLLM vendor is `rime` to Agora's preview endpoint for you; you only supply credentials. It requires `agora-agents` 2.21.0 or later (see [SDK version](#sdk-version)).
 
@@ -92,17 +92,17 @@ Direct audio needs `turn_detection.mode` `server_vad`, mono audio, SAL (selectiv
 
 ## Turn-taking and what to say
 
-Prism has no tools, internet access or live data, so it cannot look up the weather, news, prices, scores or today's date. The system prompt tells Emma to say so and steer back to conversation. The pre-call card suggests openers under "Try saying":
+Prism has no tools, internet access or live data, so it cannot look up the weather, news, prices, scores or today's date. The system prompt tells Ada to say so and offer to talk about Agora voice agents. The pre-call card suggests openers under "Try saying":
 
-- "Help me plan a relaxing weekend."
-- "I'm nervous about an interview. Can we practise?"
-- "What's a good book to read on a long flight?"
+- "How does an Agora voice agent work?"
+- "What's the difference between speech-to-speech and a cascading pipeline?"
+- "Which vendors can I use?"
 
 Prism uses server VAD and ends your turn at short pauses, so a long pause mid-sentence can make it answer early. Short backchannels such as "mm-hm" do not cut its reply; a clear interruption such as "wait, stop" does.
 
 ## Customize
 
-- Prompt and greeting: `EMMA_PROMPT` and `GREETING` in [`lib/agent-config.ts`](./lib/agent-config.ts).
+- Prompt and greeting: `ADA_PROMPT` and `GREETING` in [`lib/agent-config.ts`](./lib/agent-config.ts).
 - Voice: `RIME_VOICE` (default `aurora`, `DEFAULT_RIME_VOICE` in `lib/agent-config.ts`).
 - Openers: `OPENERS` in [`components/QuickstartPreCallCard.tsx`](./components/QuickstartPreCallCard.tsx).
 - Region: change `Area.US` in the invite and stop routes together.

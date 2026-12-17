@@ -6,7 +6,7 @@
 
 The agent configuration is split across three files:
 
-- `lib/agent-config.ts`: pure config with no SDK or network calls (unit-tested in `lib/agent-config.test.ts`). `rimeConfigFromEnv`, `DEFAULT_RIME_VOICE`, `EMMA_PROMPT`, `GREETING`.
+- `lib/agent-config.ts`: pure config with no SDK or network calls (unit-tested in `lib/agent-config.test.ts`). `rimeConfigFromEnv`, `DEFAULT_RIME_VOICE`, `ADA_PROMPT`, `GREETING`.
 - `lib/agent.ts`: `buildRimePrismAgent(client, rime)`, which builds the `Agent` with the `RimePrism` MLLM (start body checked in `lib/agent.test.ts`).
 - `app/api/invite-agent/route.ts`: receives `{ requester_id, channel_name }` from `LandingPage`, reads env, creates the `AgoraClient`, calls `buildRimePrismAgent`, and starts a session bound to the requester's RTC channel.
 
@@ -14,8 +14,8 @@ The agent configuration is split across three files:
 
 | Name | Default | Purpose |
 | --- | --- | --- |
-| `EMMA_PROMPT` | Instructions for "Emma", a friendly conversational companion | System prompt, sent as the first `mllm.messages` entry. |
-| `GREETING` | `Hi, I'm Emma. What's on your mind today?` | Spoken on session start (`mllm.greeting_message`). |
+| `ADA_PROMPT` | Instructions for "Ada", an agentic developer advocate from Agora | System prompt, sent as the first `mllm.messages` entry. |
+| `GREETING` | `Hi there! I'm Ada from Agora. What would you like to know about building voice agents?` | Spoken on session start (`mllm.greeting_message`). |
 | `DEFAULT_RIME_VOICE` | `aurora` | Voice when `RIME_VOICE` is unset or blank. |
 | `RIME_API_KEY` | none (required) | Rime API key, sent as `mllm.api_key`. |
 | `RIME_VOICE` | `aurora` | Sent as `mllm.params.voice`. |
@@ -49,7 +49,7 @@ export function buildRimePrismAgent(client: AgoraClient, rime: RimeConfig): Agen
     new RimePrism({
       apiKey: rime.apiKey,
       voice: rime.voice,
-      instructions: EMMA_PROMPT,
+      instructions: ADA_PROMPT,
       greetingMessage: GREETING,
     }),
   );
@@ -65,7 +65,7 @@ The prompt and greeting are set on the MLLM, not the `Agent`. `RimePrism` sends 
   "api_key": "<RIME_API_KEY>",
   "params": { "voice": "aurora" },
   "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<EMMA_PROMPT>" }],
+  "messages": [{ "role": "system", "content": "<ADA_PROMPT>" }],
   "greeting_message": "<GREETING>"
 }
 ```
@@ -111,7 +111,7 @@ const agentId = await session.start();
 
 ### Change the prompt
 
-Edit `EMMA_PROMPT` in `lib/agent-config.ts`. Prism has no tools, internet access or live data; keep the instruction to decline lookups such as the weather and steer back to conversation (`lib/agent-config.test.ts` checks for it). Keep replies short: this is a voice conversation.
+Edit `ADA_PROMPT` in `lib/agent-config.ts`. Prism has no tools, internet access or live data; keep the instruction to decline lookups such as the weather and offer to talk about Agora voice agents (`lib/agent-config.test.ts` checks for it). Keep replies short: this is a voice conversation.
 
 ### Change the greeting
 
@@ -123,7 +123,7 @@ Set `RIME_VOICE` in `.env.local`, or change `DEFAULT_RIME_VOICE`. If you change 
 
 ### Change the openers
 
-The pre-call card's "Try saying" list is `OPENERS` in `components/QuickstartPreCallCard.tsx`. Keep them conversational.
+The pre-call card's "Try saying" list is `OPENERS` in `components/QuickstartPreCallCard.tsx`. Keep them as questions about Agora voice agents, not lookups.
 
 ## Response Contract
 

@@ -35,7 +35,7 @@ types/               Shared TypeScript route/component contracts
 ## Shared Logic (`lib`)
 
 - `agora.ts`: default constants (`DEFAULT_AGENT_UID`).
-- `agent-config.ts`: pure config, no SDK calls. `rimeConfigFromEnv` (requires `RIME_API_KEY`, `RIME_VOICE` default `aurora`), `DEFAULT_RIME_VOICE`, `EMMA_PROMPT`, `GREETING`.
+- `agent-config.ts`: pure config, no SDK calls. `rimeConfigFromEnv` (requires `RIME_API_KEY`, `RIME_VOICE` default `aurora`), `DEFAULT_RIME_VOICE`, `ADA_PROMPT`, `GREETING`.
 - `agent.ts`: `buildRimePrismAgent(client, rime)`, the `Agent` with RTM, metrics, `mllm_direct_audio` and the `RimePrism` MLLM.
 - `metric-labels.ts`: `describeMetric` / `formatMetricName`; labels `ttfb` as `TTFB` with a tooltip that it is not end-to-end latency.
 - `*.test.ts`: unit tests run by `pnpm test` (`node --test` via `tsx`).

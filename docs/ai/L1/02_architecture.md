@@ -21,7 +21,7 @@ Browser UI (LandingPage + ConversationComponent)
 
 Next.js API routes
   -> agora-token (RtcTokenBuilder.buildTokenWithRtm)
-  -> lib/agent-config.ts (rimeConfigFromEnv, EMMA_PROMPT, GREETING)
+  -> lib/agent-config.ts (rimeConfigFromEnv, ADA_PROMPT, GREETING)
   -> lib/agent.ts (buildRimePrismAgent: Agent + RimePrism)
   -> agora-agents (start on preview endpoint; stop via createPreviewRoute)
 

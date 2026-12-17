@@ -4,7 +4,7 @@ import { afterEach, test } from 'node:test';
 import { AgoraClient, Area, PREVIEW_API_BASE_URL, PreviewFeatures } from 'agora-agents';
 
 import { buildRimePrismAgent } from './agent';
-import { EMMA_PROMPT, GREETING, rimeConfigFromEnv } from './agent-config';
+import { ADA_PROMPT, GREETING, rimeConfigFromEnv } from './agent-config';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
@@ -64,7 +64,7 @@ test('start body: rime prism mllm with direct audio on the preview route', async
     url: 'wss://prism.api.rime.ai/v1/realtime',
     api_key: 'rime-key',
     greeting_message: GREETING,
-    messages: [{ role: 'system', content: EMMA_PROMPT }],
+    messages: [{ role: 'system', content: ADA_PROMPT }],
     params: { voice: 'aurora' },
     turn_detection: { mode: 'server_vad' },
   });
