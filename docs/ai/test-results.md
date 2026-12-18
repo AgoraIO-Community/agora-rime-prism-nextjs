@@ -4,6 +4,7 @@ Verification record, 2026-12-17. Docs reviewed against the code on the same date
 
 - Recipe: `agora-rime-prism-nextjs`
 - SDK: `agora-agents` local checkout of 2.21.0 (first release with `RimePrism`), linked with `file:` because 2.21.0 is not published yet
+- Update, 2026-12-17: the recipe now builds against the published `agora-agents` 2.21.0 from npm (`"agora-agents": "^2.21.0"`); the installed version is 2.21.0
 
 ## Automated checks
 

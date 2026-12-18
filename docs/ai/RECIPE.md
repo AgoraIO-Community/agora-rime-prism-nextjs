@@ -35,7 +35,7 @@ Add a voice agent backed by Rime Prism (a speech-to-speech model from Rime) to a
 | --- | --- |
 | Slug | `agora-rime-prism-nextjs` |
 | Repository | https://github.com/AgoraIO-Community/agora-rime-prism-nextjs |
-| Agent SDK | `agora-agents` 2.21.0 or later (`RimePrism`); linked locally until 2.21.0 is published |
+| Agent SDK | `agora-agents` 2.21.0 or later (`RimePrism`) |
 | Model | Rime Prism, voice `aurora` by default (preview model, served through Agora's preview endpoint) |
 | Turn detection | `server_vad` (SDK default) |
 | Audio path | `parameters.mllm_direct_audio: true` |
@@ -53,7 +53,7 @@ Add a voice agent backed by Rime Prism (a speech-to-speech model from Rime) to a
 npm install agora-agents@^2.21.0 agora-token
 ```
 
-Until 2.21.0 is published, this repo's `package.json` (and `pnpm-lock.yaml`) links a local SDK checkout (`"agora-agents": "file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts"`, with a built `dist/`). A fresh clone cannot `pnpm install` unless that checkout exists at that path relative to the repo. When the release is out, or to install without the checkout, switch it to `"agora-agents": "^2.21.0"` and run `pnpm install`. `pnpm-workspace.yaml` already excludes `agora-agents@2.21.0` from `minimumReleaseAge`.
+This repo's `package.json` depends on `"agora-agents": "^2.21.0"`. `pnpm-workspace.yaml` excludes `agora-agents@2.21.0` from `minimumReleaseAge`, so the fresh release installs without waiting.
 
 ## Quick start
 
@@ -63,7 +63,7 @@ Run this recipe as is:
 agora init my-rime-agent --recipe agora-rime-prism-nextjs
 cd my-rime-agent
 # add RIME_API_KEY to .env.local
-pnpm install   # needs the linked SDK checkout, or the published agora-agents@^2.21.0
+pnpm install
 pnpm run dev
 ```
 

@@ -6,7 +6,7 @@
 
 1. `agora init my-rime-agent --recipe agora-rime-prism-nextjs` (or clone the repo, `cp env.local.example .env.local`, then `agora project env write .env.local` or `agora quickstart env write .`)
 2. Add `RIME_API_KEY` to `.env.local`
-3. `pnpm install` (needs the linked local SDK checkout until you switch to the published `agora-agents@^2.21.0`; see "Switch to the Published SDK" below)
+3. `pnpm install`
 4. `pnpm run doctor`
 5. `pnpm run dev`
 
@@ -98,11 +98,11 @@ Bootstrap behavior:
 3. If you change the default voice or the body, update `lib/agent.test.ts` and `scripts/verify-api-contracts.ts`.
 4. Re-run `pnpm run verify` before shipping.
 
-## Workflow: Switch to the Published SDK
+## Workflow: Upgrade the SDK
 
-1. When `agora-agents` 2.21.0 is published, change `package.json` from the `file:` link to `"agora-agents": "^2.21.0"`.
-2. Run `pnpm install` to refresh the lockfile. `pnpm-workspace.yaml` already excludes `agora-agents@2.21.0` from `minimumReleaseAge`.
-3. Run `pnpm run verify`. The `Dockerfile` and CI need this switch before they can install.
+1. Change the `agora-agents` range in `package.json` (currently `^2.21.0`) if needed.
+2. Run `pnpm install` to refresh the lockfile. A release newer than `minimumReleaseAge` needs a `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`, as `agora-agents@2.21.0` has.
+3. Run `pnpm run verify`.
 
 ## Workflow: Docs Refresh After Runtime Changes
 

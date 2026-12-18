@@ -18,7 +18,7 @@ Prism is a single speech-to-speech stage: there are no separate ASR, LLM and TTS
 - The [Agora CLI](https://github.com/AgoraIO-Community/cli) (optional, but the fastest path).
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io)).
 - A Rime API key.
-- `agora-agents` 2.21.0 or later (see [SDK version](#sdk-version)). Until 2.21.0 is published, `package.json` links a local SDK checkout, so `pnpm install` only works if that checkout exists at the linked path, or after you switch the dependency to the published `agora-agents@^2.21.0`.
+- `agora-agents` 2.21.0 or later, installed from npm by `pnpm install` (see [SDK version](#sdk-version)).
 
 ## Run with the Agora CLI
 
@@ -33,7 +33,7 @@ cd my-rime-agent
 RIME_API_KEY=<your Rime API key>
 ```
 
-Then (see [SDK version](#sdk-version) first: `pnpm install` needs the linked SDK checkout or the published `agora-agents@^2.21.0`):
+Then:
 
 ```bash
 pnpm install
@@ -53,7 +53,7 @@ agora project env write .env.local   # or: agora quickstart env write .
 pnpm install
 ```
 
-Copy the example first: `agora project env write` updates the two Agora keys in place and keeps the Rime lines. On a clone without an existing `.env.local` it writes only the Agora keys. Then fill in `RIME_API_KEY` in `.env.local`. As above, `pnpm install` needs the linked SDK checkout or the published `agora-agents@^2.21.0` (see [SDK version](#sdk-version)).
+Copy the example first: `agora project env write` updates the two Agora keys in place and keeps the Rime lines. On a clone without an existing `.env.local` it writes only the Agora keys. Then fill in `RIME_API_KEY` in `.env.local`.
 
 Run `pnpm run dev`. If the agent does not join or transcripts are missing, run `agora project doctor --deep`.
 
@@ -143,29 +143,19 @@ DRY_RUN=1 pnpm test
 
 ## SDK version
 
-Rime Prism needs `agora-agents` 2.21.0 or later. 2.21.0 is not published yet, so `package.json` links a local SDK checkout:
-
-```json
-"agora-agents": "file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts"
-```
-
-The path is relative to this repo, and the checkout must have its `dist/` built. A fresh clone cannot `pnpm install` unless that checkout exists at that path; `pnpm-lock.yaml` records the same `file:` link. When 2.21.0 is published (or to install without the checkout), switch the dependency to the release and refresh the lockfile:
+Rime Prism requires `agora-agents` 2.21.0 or later, the first release with `RimePrism`. `package.json` depends on the published release:
 
 ```json
 "agora-agents": "^2.21.0"
 ```
 
-```bash
-pnpm install
-```
-
-`pnpm-workspace.yaml` already excludes `agora-agents@2.21.0` from `minimumReleaseAge`, so the fresh release installs without waiting.
+`pnpm-workspace.yaml` excludes `agora-agents@2.21.0` from `minimumReleaseAge`, so the fresh release installs without waiting.
 
 ## Deploy
 
 Set `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` (and optionally `RIME_VOICE`) in your host, for example in the Vercel project's environment variables. Keep `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` server-side.
 
-Before you deploy to Vercel or build the included `Dockerfile`, switch `package.json` to the published `"agora-agents": "^2.21.0"` and refresh the lockfile with `pnpm install`. The local `file:` link does not exist on a host and is outside the Docker build context, so neither can install it.
+The included `Dockerfile` builds a standalone production image.
 
 ## Troubleshooting
 

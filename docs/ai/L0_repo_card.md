@@ -1,6 +1,6 @@
 # agora-rime-prism-nextjs (Next.js) — Repo Card
 
-> Next.js voice agent on Rime Prism (speech-to-speech, preview model) with the Agora Conversational AI Engine. Uses the `agora-agents` SDK's `RimePrism` MLLM vendor with direct audio. Requires `agora-agents` 2.21.0+ (linked locally until that release is published).
+> Next.js voice agent on Rime Prism (speech-to-speech, preview model) with the Agora Conversational AI Engine. Uses the `agora-agents` SDK's `RimePrism` MLLM vendor with direct audio. Requires `agora-agents` 2.21.0 or later.
 
 ## Identity
 

@@ -29,7 +29,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Messaging: `agora-rtm` for transcripts, agent state, metrics, and error events
 - Toolkit core: `agora-agent-client-toolkit` for `AgoraVoiceAI`, transcript helpers, and turn status
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
-- Server SDK: `agora-agents` 2.21.0+ (first release with `RimePrism`) for managed agent session startup. Until 2.21.0 is published, `package.json` links a local SDK checkout with `file:`; swap it for `"agora-agents": "^2.21.0"` and run `pnpm install` when the release is out
+- Server SDK: `agora-agents` 2.21.0+ (first release with `RimePrism`) for managed agent session startup, installed from npm as `"agora-agents": "^2.21.0"`
 - API routes: token generation, agent invite, and stop routes live in `app/api`
 - Default agent config: one speech-to-speech MLLM stage built in `lib/agent.ts` with `RimePrism` (sends `mllm.vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, `params.voice`, the prompt as the first `mllm.messages` entry and `turn_detection: { mode: "server_vad" }`). No ASR, LLM or TTS stage. `.env.local` needs Agora credentials plus `RIME_API_KEY` (optional `RIME_VOICE`, default `aurora`)
 - `parameters.mllm_direct_audio: true` is set in `lib/agent.ts`: caller audio goes straight to Prism. It needs `server_vad`, mono audio, SAL off and no SIP, and is fixed once the agent starts
@@ -43,14 +43,13 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Run from the repo root with `pnpm run dev`.
 - Next.js serves the app and the route handlers at `http://localhost:3000`.
 - Local credentials are read from `.env.local`, written by `agora init my-rime-agent --recipe agora-rime-prism-nextjs` (Agora keys), or copied from `env.local.example` and then updated with `agora project env write .env.local` (or `agora quickstart env write .`). Add `RIME_API_KEY` by hand.
-- `agora-agents` resolves to the local SDK checkout linked in `package.json` and `pnpm-lock.yaml` (`file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts`); it must have a built `dist/`. A fresh clone cannot `pnpm install` unless that checkout exists at that path, or until the dependency is switched to the published `agora-agents@^2.21.0`.
+- `agora-agents` resolves to the published `agora-agents@^2.21.0` from npm (`pnpm install`).
 
 ### Vercel Deployment
 
 - Deploy the repository as a single Next.js app.
 - Set `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` (and optionally `RIME_VOICE`) in the deployment target.
 - Keep `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` server-side only.
-- Switch `package.json` to the published `"agora-agents": "^2.21.0"` before deploying or building the `Dockerfile`; the local `file:` link is not available there.
 
 ## Routing / Ownership
 

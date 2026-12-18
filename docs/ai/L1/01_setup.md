@@ -9,7 +9,7 @@
 - Agora CLI (`agora`) for project binding and environment bootstrap.
 - Agora project with Conversational AI enabled.
 - A Rime API key.
-- `agora-agents` 2.21.0+ (first release with `RimePrism`). Until it is published, `package.json` and `pnpm-lock.yaml` link a local SDK checkout (`file:../../../SDK_workspace/previews/rime-prism/agora-agents-ts`) that must have a built `dist/`. A fresh clone cannot `pnpm install` unless that checkout exists at that path, or until the dependency is switched to the published `agora-agents@^2.21.0`.
+- `agora-agents` 2.21.0+ (first release with `RimePrism`), installed from npm (`"agora-agents": "^2.21.0"`).
 
 Install the Agora CLI from the [Agora CLI repository](https://github.com/AgoraIO-Community/cli), then verify with `agora --help`.
 
@@ -24,7 +24,7 @@ Install the Agora CLI from the [Agora CLI repository](https://github.com/AgoraIO
 agora init my-rime-agent --recipe agora-rime-prism-nextjs   # clone + writes .env.local with the Agora keys
 cd my-rime-agent
 # add RIME_API_KEY to .env.local
-pnpm install   # needs the linked SDK checkout, or the published agora-agents@^2.21.0
+pnpm install
 agora project doctor --deep
 ```
 
@@ -34,7 +34,7 @@ Manual path:
 2. `cp env.local.example .env.local`
 3. `agora project env write .env.local` (run `agora project use <project>` first, or pass `--project <name-or-id>`), or `agora quickstart env write .`
 4. Fill in `RIME_API_KEY`.
-5. `pnpm install` (same SDK caveat as above).
+5. `pnpm install`.
 
 Run `cp` first: `agora project env write` on a clone without an env file writes only the two Agora keys.
 
@@ -47,7 +47,7 @@ Run `cp` first: `agora project env write` on a clone without an env file writes 
 
 A missing or blank `RIME_API_KEY` makes `POST /api/invite-agent` return `500` with `RIME_API_KEY is required: add your Rime API key to .env.local` before it calls Agora; `pnpm run doctor` also fails on it. Agent behavior defaults live in `lib/agent-config.ts`. Rime Prism is a preview model: the SDK routes every `mllm.vendor: rime` session to Agora's preview endpoint with `agora-feature: avatar-actions` automatically.
 
-When 2.21.0 is published, change `package.json` to `"agora-agents": "^2.21.0"` and run `pnpm install`. `pnpm-workspace.yaml` already excludes `agora-agents@2.21.0` from `minimumReleaseAge`.
+`package.json` depends on `"agora-agents": "^2.21.0"`. `pnpm-workspace.yaml` excludes `agora-agents@2.21.0` from `minimumReleaseAge`, so the fresh release installs without waiting.
 
 ## Primary Commands
 
@@ -88,7 +88,6 @@ Requires env/project binding:
 
 - `.github/workflows/ci.yml` writes a stub `.env.local` (including `RIME_API_KEY`) and runs `pnpm run verify` on Node 22 and 24.
 - `.github/workflows/docker.yml` builds the `Dockerfile` and smoke-tests the home page.
-- Both need `agora-agents` resolvable on the runner, so switch to the published `^2.21.0` first.
 - Pre-ship expectation: `pnpm run verify` passes.
 - Route contract tests are executed by `scripts/verify-api-contracts.ts`.
 
@@ -115,7 +114,6 @@ Vercel:
 
 - Requires environment vars configured per environment scope.
 - Keep `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` private server variables.
-- Use the published `agora-agents` `^2.21.0`; the local `file:` link does not exist on the host.
 - Use `pnpm run build` locally before pushing deployment changes.
 
 ## Setup Change Checklist

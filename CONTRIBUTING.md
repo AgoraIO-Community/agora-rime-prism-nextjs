@@ -10,7 +10,6 @@ Thank you for your interest in contributing! This document provides guidelines f
 - pnpm 10 or higher
 - An Agora account with Conversational AI enabled
 - A Rime API key
-- The local `agora-agents` SDK checkout that `package.json` links (see "SDK version" in `README.md`), until `agora-agents` 2.21.0 is published
 
 ### Development Setup
 
@@ -27,7 +26,7 @@ cd agora-rime-prism-nextjs
 pnpm install
 ```
 
-This needs the linked SDK checkout at `../../../SDK_workspace/previews/rime-prism/agora-agents-ts` (relative to the repo) with a built `dist/`, or a switch to the published `agora-agents@^2.21.0`.
+This installs `agora-agents` 2.21.0 or later from npm (see "SDK version" in `README.md`).
 
 3. Set up your environment variables:
 
@@ -44,7 +43,7 @@ agora project use my-first-voice-agent
 agora project env write .env.local   # or: agora quickstart env write .
 ```
 
-Then add your Rime API key to `.env.local` as `RIME_API_KEY` (optionally `RIME_VOICE`, default `aurora`). `agora-agents` is linked from a local SDK checkout with `file:` until 2.21.0 is published; see "SDK version" in `README.md`.
+Then add your Rime API key to `.env.local` as `RIME_API_KEY` (optionally `RIME_VOICE`, default `aurora`).
 
 4. Start the development server:
 
