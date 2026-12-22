@@ -9,7 +9,7 @@
 - Agora CLI (`agora`) for project binding and environment bootstrap.
 - Agora project with Conversational AI enabled.
 - A Rime API key.
-- `agora-agents` 2.21.0+ (first release with `RimePrism`), installed from npm (`"agora-agents": "^2.21.0"`).
+- `agora-agents` v3, installed from npm (`"agora-agents": "^3.0.0"`). The SDK v2 version lives on the `v2` branch.
 
 Install the Agora CLI from the [Agora CLI repository](https://github.com/AgoraIO-Community/cli), then verify with `agora --help`.
 
@@ -45,9 +45,9 @@ Run `cp` first: `agora project env write` on a clone without an env file writes 
 - `RIME_API_KEY`: Rime API key (server only).
 - `RIME_VOICE` (optional): Rime Prism voice, sent as `mllm.params.voice`; default `aurora` (server only).
 
-A missing or blank `RIME_API_KEY` makes `POST /api/invite-agent` return `500` with `RIME_API_KEY is required: add your Rime API key to .env.local` before it calls Agora; `pnpm run doctor` also fails on it. Agent behavior defaults live in `lib/agent-config.ts`. Rime Prism is a preview model: the SDK routes every `mllm.vendor: rime` session to Agora's preview endpoint with `agora-feature: avatar-actions` automatically.
+A missing or blank `RIME_API_KEY` makes `POST /api/invite-agent` return `500` with `RIME_API_KEY is required: add your Rime API key to .env.local` before it calls Agora; `pnpm run doctor` also fails on it. Agent behavior defaults live in `lib/agent-config.ts`. Rime Prism is an Early Access (EAP) provider: each start is an ephemeral session and the SDK adds `agora-feature: avatar-actions` automatically.
 
-`package.json` depends on `"agora-agents": "^2.21.0"`. `pnpm-workspace.yaml` excludes `agora-agents@2.21.0` from `minimumReleaseAge`, so the fresh release installs without waiting.
+`package.json` depends on `"agora-agents": "^3.0.0"` (lockfile 3.0.0). To add the SDK elsewhere, use `agora-agents@3`: 3.0.0 is on the `next` dist-tag, so a bare `npm install agora-agents` still gets 2.x.
 
 ## Primary Commands
 
@@ -61,7 +61,7 @@ pnpm run build
 pnpm run verify
 ```
 
-`DRY_RUN=1 pnpm test` prints the resolved start request (preview URL, `agora-feature` header and body, token redacted) without calling Agora.
+`DRY_RUN=1 pnpm test` prints the resolved start request (ephemeral URL, `agora-feature` header and body, token redacted) without calling Agora.
 
 ## Verification Safety
 
@@ -96,7 +96,8 @@ Requires env/project binding:
 | Symptom | Probable Cause | First Check | Fix Path |
 | --- | --- | --- | --- |
 | Agent never joins | Invite route or env mismatch | `pnpm run doctor` and invite route logs | Verify the shared agent UID and invite payload |
-| Transcript missing | RTM token capability missing | Token route implementation | Ensure `buildTokenWithRtm` remains unchanged |
+| Transcript missing | RTM token capability missing | Token route implementation | Ensure `generateClientToken` remains unchanged |
+| Invite returns 400 or 403 from Agora | Project not entitled to the Rime Prism EAP feature (`avatar-actions`), or invalid input | `/api/invite-agent` response and logs | Ask Agora to enable the feature; check channel (64 bytes max) and `requester_id` (2147483647 max) |
 | `verify` fails at doctor | Project not bound | `agora project use` output | Re-bind project and rewrite `.env.local` |
 | Mic publishes but no agent response | Agent start failed | UI warning (`agentJoinError`) | Inspect `/api/invite-agent` response |
 | Invite returns `RIME_API_KEY is required` | Key missing or blank | `.env.local` | Add `RIME_API_KEY`, restart the dev server |

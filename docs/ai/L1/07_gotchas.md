@@ -20,9 +20,12 @@
 - Missing `NEXT_PUBLIC_AGORA_APP_ID`/`NEXT_AGORA_APP_CERTIFICATE` yields hard 500s on token/invite/stop routes.
 - Missing or blank `RIME_API_KEY` yields a 500 on the invite route: `RIME_API_KEY is required: add your Rime API key to .env.local`.
 - One concurrent session per Rime API key. A second start can be rejected (for example with HTTP `429`; the invite route returns it as `500` with the upstream error message), or the agent never joins. End the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave, then retry.
-- Rime Prism needs `agora-agents` 2.21.0+; older SDKs have no `RimePrism` and no automatic preview routing.
-- `client.stopAgent` targets production and cannot stop Prism agents; keep `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with a ConvoAI token.
-- `parameters.mllm_direct_audio` is fixed when the agent starts; an update call cannot change it. It needs `server_vad`, mono audio, SAL off and no SIP.
+- This version needs `agora-agents` v3 (`agora-agents@3`; a bare `npm install agora-agents` still gets 2.x while 3.0.0 is on the `next` dist-tag).
+- Rime Prism is an Early Access (EAP) provider. Each start is an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`) and the SDK adds `agora-feature: avatar-actions`; do not add headers or URLs by hand. EAP providers cannot be saved as reusable agents.
+- A `400` or `403` from Agora on start points at the project not being entitled to the Rime Prism EAP feature. A `400` from `/api/invite-agent` can also be input the route or SDK rejected (channel over 64 bytes, `requester_id` over 2147483647, `V3ValidationError`).
+- No direct audio: the v2 version sent `parameters.mllm_direct_audio`, but the v3 API has no field for it yet, so this version uses the standard audio path. The `v2` branch keeps direct audio.
+- The prompt and greeting are `instructions` and `greeting` on the `Agent`, not `RimePrism` options. Keep angle brackets out of `instructions`; `verify:api` rejects them.
+- Stop takes the session ID returned as `agent_id`; `client.sessions.stop` needs no feature header.
 - Changing the agent UID outside `lib/agora.ts` can desynchronize the browser and invite route.
 - RTM subscription failures may only surface through SAL status or raw signaling fallback events.
 
@@ -50,7 +53,7 @@
 ## Fast Triage Checklist
 
 1. Run `agora project doctor --deep`.
-2. Verify token route still uses `buildTokenWithRtm`.
+2. Verify token route still uses `generateClientToken`.
 3. Check `uid="0"` remap path.
 4. Check `isReady` guard and hook ownership constraints.
 5. Inspect connection issues panel for RTM/SAL/agent error signals.
@@ -71,7 +74,7 @@
 | Conversation hangs on end | `components/LandingPage.tsx`, `app/api/stop-conversation/route.ts` |
 | Metrics panel empty | `components/ConversationComponent.tsx`, `components/QuickstartPipelineMetrics.tsx` |
 | Invite returns 500 | `lib/agent-config.ts` (`rimeConfigFromEnv`), `.env.local` |
-| Stop fails or agent keeps running | `app/api/stop-conversation/route.ts` (preview route) |
+| Stop fails or agent keeps running | `app/api/stop-conversation/route.ts` (`client.sessions.stop`) |
 
 ## Sandbox and Local Dev Caveats
 

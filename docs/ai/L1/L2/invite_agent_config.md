@@ -8,28 +8,29 @@ The agent configuration is split across three files:
 
 - `lib/agent-config.ts`: pure config with no SDK or network calls (unit-tested in `lib/agent-config.test.ts`). `rimeConfigFromEnv`, `DEFAULT_RIME_VOICE`, `ADA_PROMPT`, `GREETING`.
 - `lib/agent.ts`: `buildRimePrismAgent(client, rime)`, which builds the `Agent` with the `RimePrism` MLLM (start body checked in `lib/agent.test.ts`).
-- `app/api/invite-agent/route.ts`: receives `{ requester_id, channel_name }` from `LandingPage`, reads env, creates the `AgoraClient`, calls `buildRimePrismAgent`, and starts a session bound to the requester's RTC channel.
+- `app/api/invite-agent/route.ts`: receives `{ requester_id, channel_name }` from `LandingPage`, reads env, creates the `AgoraClient`, calls `buildRimePrismAgent`, and starts an ephemeral session bound to the requester's RTC channel.
 
 ## Config Values
 
 | Name | Default | Purpose |
 | --- | --- | --- |
-| `ADA_PROMPT` | Instructions for "Ada", an agentic developer advocate from Agora | System prompt, sent as the first `mllm.messages` entry. |
-| `GREETING` | `Hi there! I'm Ada from Agora. What would you like to know about building voice agents?` | Spoken on session start (`mllm.greeting_message`). |
+| `ADA_PROMPT` | Instructions for "Ada", an agentic developer advocate from Agora | System prompt, passed as `instructions` on the `Agent` (`agent.instructions`). |
+| `GREETING` | `Hi there! I'm Ada from Agora. What would you like to know about building voice agents?` | Spoken on session start, passed as `greeting` on the `Agent` (`agent.greeting`). |
 | `DEFAULT_RIME_VOICE` | `aurora` | Voice when `RIME_VOICE` is unset or blank. |
-| `RIME_API_KEY` | none (required) | Rime API key, sent as `mllm.api_key`. |
+| `RIME_API_KEY` | none (required) | Rime API key, sent as `mllm.credential: { mode: "byok", fields: { api_key } }`. |
 | `RIME_VOICE` | `aurora` | Sent as `mllm.params.voice`. |
 
 `rimeConfigFromEnv(process.env)` trims both values. A missing or blank `RIME_API_KEY` throws `RIME_API_KEY is required: add your Rime API key to .env.local`; the route catches it and returns `500` with that message before calling Agora.
 
 ## The Agent Builder Chain
 
-`AgoraClient` is constructed in the route first; it carries the region and credentials for all API calls. `area` belongs here, not on the session.
+`AgoraClient` is constructed in the route; it carries the credentials for all API calls and talks to the global host, `https://agents.api.agora.io`. There is no region setting.
 
 ```ts
 // app/api/invite-agent/route.ts
-const client = new AgoraClient({ area: Area.US, appId, appCertificate });
 const rime = rimeConfigFromEnv(process.env);
+// ...
+const client = new AgoraClient({ appId, appCertificate });
 const agent = buildRimePrismAgent(client, rime);
 ```
 
@@ -38,63 +39,64 @@ const agent = buildRimePrismAgent(client, rime);
 export function buildRimePrismAgent(client: AgoraClient, rime: RimeConfig): Agent {
   return new Agent({
     client,
-    advancedFeatures: { enable_rtm: true },
-    parameters: {
-      data_channel: 'rtm',
-      enable_error_message: true,
-      enable_metrics: true,
-      mllm_direct_audio: true,
-    },
+    instructions: ADA_PROMPT,
+    greeting: GREETING,
   }).withMllm(
     new RimePrism({
       apiKey: rime.apiKey,
       voice: rime.voice,
-      instructions: ADA_PROMPT,
-      greetingMessage: GREETING,
     }),
   );
 }
 ```
 
-The prompt and greeting are set on the MLLM, not the `Agent`. `RimePrism` sends `vendor: rime`, fills in the Prism URL (`wss://prism.api.rime.ai/v1/realtime`) and defaults turn detection to `{ mode: "server_vad" }`. The resulting `properties.mllm`:
+The prompt and greeting are set on the `Agent`, not the MLLM. `RimePrism` sends `vendor: rime`, fills in the Prism URL (`wss://prism.api.rime.ai/v1/realtime`) and defaults turn detection to server_vad. The resulting `agent` part of the start body:
 
 ```json
 {
-  "vendor": "rime",
-  "url": "wss://prism.api.rime.ai/v1/realtime",
-  "api_key": "<RIME_API_KEY>",
-  "params": { "voice": "aurora" },
-  "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<ADA_PROMPT>" }],
-  "greeting_message": "<GREETING>"
+  "instructions": "<ADA_PROMPT>",
+  "greeting": { "mode": "text", "text": "<GREETING>" },
+  "pipeline": {
+    "mode": "realtime",
+    "mllm": {
+      "vendor": "rime",
+      "url": "wss://prism.api.rime.ai/v1/realtime",
+      "credential": { "mode": "byok", "fields": { "api_key": "<RIME_API_KEY>" } },
+      "params": { "voice": "aurora" }
+    },
+    "turn_detection": { "type": "server_vad" }
+  }
 }
 ```
 
-No `asr`, `llm` or `tts` is sent. Run `DRY_RUN=1 pnpm test` to print the full resolved request.
+No STT, LLM or TTS stage is sent. Keep angle brackets out of `ADA_PROMPT`; `verify:api` rejects them. Run `DRY_RUN=1 pnpm test` to print the full resolved request.
 
-## Preview Routing
+## Early Access Session
 
-Rime Prism is a preview model. The SDK routes every session whose `mllm.vendor` is `rime` to Agora's preview endpoint with `agora-feature: avatar-actions` (`PreviewFeatures.RimePrism`) automatically; the route sets no host or header. `/api/stop-conversation` stops the agent with `createPreviewRoute(client, [PreviewFeatures.RimePrism])` and a ConvoAI token, because `client.stopAgent` targets production. Rime TTS (`tts.vendor: rime`) is unrelated and stays on production.
+Rime Prism is an Early Access (EAP) provider. The SDK detects it and runs each start as an ephemeral session, `POST /v1/projects/{appid}/sessions/ephemeral`, with `agora-feature: avatar-actions`; the route sets no host or header. EAP providers run as ephemeral sessions only; the SDK rejects saving them as reusable agents. `/api/stop-conversation` stops the session by ID with `client.sessions.stop({ agentSessionId: agent_id })`, which needs no feature header. A `400` or `403` from Agora on start points at the project not being entitled to the feature.
 
-## Direct Audio
+## Audio Path
 
-`parameters.mllm_direct_audio: true` sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250–300 ms from the time between the end of the caller's speech and the agent's first audio. Requirements: `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off, and no SIP or telephony; this session meets them. It is fixed when the agent starts and an update call cannot change it. The SDK never turns it on by itself.
+This version uses Agora's standard audio path. The SDK v2 version sent `parameters.mllm_direct_audio: true`, which streams the caller's audio straight to Prism; the v3 API has no field for it yet. The `v2` branch keeps direct audio.
 
 ## Session Options
 
-`agent.createSession` takes the session options object. `session.start()` is called separately and returns the `agentId`.
+`agent.createSession` takes the session options object. `session.start()` is called separately and returns the session ID.
 
 ```ts
+// remoteUids restricts the agent to only process audio from this user
 const session = agent.createSession({
   channel: channel_name,
   agentUid,
   remoteUids: [requester_id],
-  enableStringUid: false,
   idleTimeout: 30,
-  expiresIn: ExpiresIn.hours(1),
-  debug: false,
+  maxDuration: 3600, // hard stop after one hour (seconds)
+  audioScenario: 'chorus', // web client → ultra-low-latency chorus profile
+  debug: false, // enable debug to show restful API calls in the console
 });
-const agentId = await session.start();
+
+// start() returns the session ID, which the stop route needs.
+const sessionId = await session.start();
 ```
 
 | Option | Effect |
@@ -102,9 +104,9 @@ const agentId = await session.start();
 | `channel` | The RTC channel name the agent joins. |
 | `agentUid` | The UID the agent occupies in the channel, shared through `lib/agora.ts`. |
 | `remoteUids` | Restricts the agent to the requester's UID. |
-| `enableStringUid` | `false`: numeric UIDs. |
-| `idleTimeout` | How long (30 seconds here) the agent stays in the channel after the caller(s) in `remoteUids` leave. |
-| `expiresIn` | Hard ceiling on session length, mirrors the 1-hour RTC token. |
+| `idleTimeout` | How long (30 seconds here) the agent stays in the channel after the caller(s) in `remoteUids` leave (`lifecycle.idle_timeout_ms`). |
+| `maxDuration` | Hard ceiling on session length in seconds (`lifecycle.max_duration_ms`), mirrors the 1-hour RTC token. |
+| `audioScenario` | `'chorus'` for the web client (`transport.audio_scenario`). |
 | `debug` | Logs Agora REST API calls to the console when `true`. |
 
 ## Editing Each Surface
@@ -139,20 +141,23 @@ On success the route returns `AgentResponse`:
 {
   "agent_id": "string",
   "create_ts": 1700000000,
-  "state": "RUNNING"
+  "state": "starting"
 }
 ```
 
-`agent_id` is what `LandingPage` later passes to `/api/stop-conversation`.
+`agent_id` is the v3 session ID returned by `session.start()`, and `state` is `session.status`. `agent_id` is what `LandingPage` later passes to `/api/stop-conversation`.
+
+The route returns `400` for missing fields, a `channel_name` over 64 bytes, a `requester_id` over 2147483647, or an SDK `V3ValidationError`.
 
 ## Verification
 
-`scripts/verify-api-contracts.ts` asserts:
+`scripts/verify-api-contracts.ts` mocks `fetch` and asserts:
 
-- Missing `channel_name` or `requester_id` -> `400`.
-- Mocked `createSession` -> `200` with `agent_id`, `state: RUNNING`, the shared agent UID and `remoteUids: [requester_id]`.
-- Mocked `fetch`: `/join` goes to the preview host with `agora-feature: avatar-actions`, has no `asr`/`llm`/`tts`, sets `enable_rtm` and `mllm_direct_audio`, and the `mllm` body matches the shape above.
-- Blank `RIME_API_KEY` -> `500` with the message, and no `/join` call.
+- Missing `channel_name` or `requester_id` -> `400`; over-limit channel or `requester_id` -> `400` with no request sent.
+- Success -> `200` with the session ID as `agent_id` and `session.status` as `state`, from a single start request.
+- The start goes to `POST https://agents.api.agora.io/v1/projects/{appid}/sessions/ephemeral` with `agora-feature: avatar-actions`, has `pipeline.mode: realtime` with no STT/LLM/TTS, the `mllm` body above, `pipeline.turn_detection: { type: "server_vad" }`, `lifecycle` (30000 / 3600000 ms), `transport` (shared agent UID, `subscribe_uids: [requester_id]`, `audio_scenario: chorus`), no v2 fields and no angle brackets in `instructions`.
+
+`lib/agent.test.ts` checks the same start body and the `:stop` URL against the real SDK, and `lib/agent-config.test.ts` checks that a blank `RIME_API_KEY` throws.
 
 After editing these files, run:
 
@@ -172,7 +177,8 @@ pnpm run typecheck
 | Second session fails (`500` with the upstream error, for example HTTP `429`, or the agent never joins) | One concurrent session per Rime API key; end the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave. |
 | Agent joins but never speaks | Invalid `RIME_API_KEY` or unknown `RIME_VOICE`. |
 | Agent answers before the caller finishes | Server VAD ends the turn at short pauses. |
-| Agent state stuck on `IDLE` | `enable_rtm: true` missing or RTM client not subscribed yet. |
+| Agent state stuck on `IDLE` | RTM client not subscribed yet. |
+| `400` or `403` from Agora on start | Project not entitled to the Rime Prism Early Access feature. |
 | `verify:api` fails on the route | Body or required field changed without updating the harness. |
 
 ## See Also

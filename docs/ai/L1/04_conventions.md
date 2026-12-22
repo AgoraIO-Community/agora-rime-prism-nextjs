@@ -23,23 +23,24 @@
 
 ## Token and RTM Contract
 
-- Token route must use `RtcTokenBuilder.buildTokenWithRtm`.
+- Token route must use `generateClientToken` from `agora-agents` (RTC + RTM, no Conversational AI REST privilege).
 - RTC-only token builders break RTM login/subscription.
 - Renewal flow independently mints RTC and RTM tokens while keeping shared channel.
 
 ## API and Error Handling Style
 
 - Route handlers validate required body/env early and return clear status codes.
-- Stop route is idempotent for already-stopping/not-found agent states.
+- Stop route is idempotent for already-stopping/not-found sessions (`V3Error` 404 `TaskNotFound`, 409 `TaskNotRunning`/`TaskConflict`).
+- Invite route returns `400` for SDK validation errors (`V3ValidationError`) and for over-limit RTC input (channel > 64 bytes, `requester_id` > 2147483647).
 - Frontend logs detailed technical errors and shows concise user-facing messages.
 
 ## Agent Config Conventions
 
 - Keep env parsing, prompt and greeting in `lib/agent-config.ts` (pure, unit-tested); keep SDK construction in `lib/agent.ts`.
 - `RIME_API_KEY` is required and validated by `rimeConfigFromEnv`, which throws a message naming the variable; `RIME_VOICE` falls back to `DEFAULT_RIME_VOICE` (`aurora`).
-- Let the SDK fill in the Prism URL and `turn_detection: { mode: "server_vad" }`; do not hard-code them.
-- Keep `parameters.mllm_direct_audio: true` only while the session meets its requirements (`server_vad`, mono, SAL off, no SIP).
-- Do not add preview hosts or `agora-feature` headers for start; the SDK routes `vendor: rime` itself. Stop uses `createPreviewRoute(client, [PreviewFeatures.RimePrism])`.
+- Let the SDK fill in the Prism URL and `pipeline.turn_detection: { type: "server_vad" }`; do not hard-code them.
+- Set the prompt and greeting on the `Agent` (`instructions`, `greeting`), not on `RimePrism`. Keep angle brackets out of `instructions`.
+- Do not add hosts or `agora-feature` headers for start; the SDK detects Rime Prism as an Early Access provider and adds `agora-feature: avatar-actions` itself. Stop uses `client.sessions.stop({ agentSessionId: agent_id })`.
 - Show Prism's `ttfb` as `TTFB` through `lib/metric-labels.ts`; never call it latency.
 
 ## Styling and UI Kit Rules

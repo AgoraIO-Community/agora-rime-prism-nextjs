@@ -7,7 +7,7 @@
 - Next.js App Router frontend and API routes in one deployable app.
 - Browser joins Agora RTC channel and uses RTM for transcript/state/metrics/errors.
 - Server-side routes mint token and call Agora Agent Server SDK.
-- Agent runs a Rime Prism speech-to-speech MLLM in Agora cloud (preview endpoint), with direct audio (`parameters.mllm_direct_audio: true`) and server VAD turn detection. There is no separate ASR, LLM or TTS stage.
+- Agent runs a Rime Prism speech-to-speech MLLM in Agora cloud as an ephemeral v3 session (Early Access provider, `agora-feature: avatar-actions`), with server VAD turn detection and the standard audio path (no direct audio in v3; the `v2` branch keeps it). There is no separate ASR, LLM or TTS stage.
 
 ## Component Graph
 
@@ -20,13 +20,13 @@ Browser UI (LandingPage + ConversationComponent)
   -> POST /api/stop-conversation
 
 Next.js API routes
-  -> agora-token (RtcTokenBuilder.buildTokenWithRtm)
+  -> agora-agents generateClientToken (RTC + RTM token)
   -> lib/agent-config.ts (rimeConfigFromEnv, ADA_PROMPT, GREETING)
   -> lib/agent.ts (buildRimePrismAgent: Agent + RimePrism)
-  -> agora-agents (start on preview endpoint; stop via createPreviewRoute)
+  -> agora-agents (start ephemeral session; sessions.stop by session ID)
 
 Agora Cloud
-  -> Agent session (Rime Prism MLLM, vendor rime, preview endpoint)
+  -> Agent session (Rime Prism MLLM, vendor rime, ephemeral EAP session)
   -> RTM payloads (transcript, state, metrics, error)
 ```
 
@@ -40,7 +40,7 @@ Agora Cloud
 
 ## End Sequence
 
-1. UI calls `/api/stop-conversation` with `agent_id` if present.
+1. UI calls `/api/stop-conversation` with `agent_id` (the session ID) if present.
 2. UI logs out RTM client.
 3. RTC hook ownership handles leave/unpublish cleanup.
 4. Component state resets to pre-call shell.
@@ -57,7 +57,7 @@ Agora Cloud
 - `agora-rtc-react` / `agora-rtc-sdk-ng` for media transport.
 - `agora-rtm` for data channel.
 - `agora-agent-client-toolkit` and `agora-agent-uikit` for conversation logic/UI.
-- `agora-agents` 2.21.0+ for managed agent lifecycle (`RimePrism`, preview routing).
+- `agora-agents` v3 for agent session lifecycle (`RimePrism`, ephemeral EAP sessions) and the client token.
 - Rime Prism (`wss://prism.api.rime.ai/v1/realtime`), reached by the agent in Agora cloud with `RIME_API_KEY`.
 
 ## Deployment Modes
@@ -99,8 +99,8 @@ Agora Cloud
 - Changes to token or invite routes affect both startup and renewal paths.
 - Changes to transcript mapping can break both transcript panel and visualizer semantics.
 - Changes to RTM setup in `LandingPage` affect toolkit subscription readiness.
-- Changes to `lib/agent.ts` change the `/join` body; keep `scripts/verify-api-contracts.ts` and `lib/agent.test.ts` in step.
-- Stop must stay on the preview route (`createPreviewRoute(client, [PreviewFeatures.RimePrism])`); `client.stopAgent` targets production.
+- Changes to `lib/agent.ts` change the start request body; keep `scripts/verify-api-contracts.ts` and `lib/agent.test.ts` in step.
+- Stop uses the session ID returned as `agent_id` (`client.sessions.stop({ agentSessionId: agent_id })`); it needs no feature header.
 
 ## Related Deep Dives
 

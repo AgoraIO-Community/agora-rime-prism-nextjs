@@ -8,8 +8,8 @@
 
 Query params:
 
-- `uid` optional; invalid/zero resolves to random RTM-safe UID.
-- `channel` optional; defaults to generated `ai-conversation-<ts>-<rand>`.
+- `uid` optional; invalid/zero resolves to random RTM-safe UID; above 2147483647 returns `400`.
+- `channel` optional; defaults to generated `ai-conversation-<ts>-<rand>`; over 64 bytes returns `400`.
 
 Success response:
 
@@ -17,7 +17,7 @@ Success response:
 { "token": "...", "uid": "1234", "channel": "ai-conversation-..." }
 ```
 
-Failure response: `{ "error": string, "details"?: string }` with `500`.
+Failure response: `{ "error": string, "details"?: string }` with `500`, or `{ "error": string }` with `400` for a channel over 64 bytes or a uid over 2147483647.
 
 ### `POST /api/invite-agent`
 
@@ -30,38 +30,45 @@ Body (`ClientStartRequest`):
 Success (`AgentResponse`):
 
 ```json
-{ "agent_id": "...", "create_ts": 1710000000, "state": "RUNNING" }
+{ "agent_id": "<session id>", "create_ts": 1710000000, "state": "starting" }
 ```
 
-Validation failures return `400`; server failures return `500` with `{ "error": string }`. A missing or blank `RIME_API_KEY` returns `500` with `{ "error": "RIME_API_KEY is required: add your Rime API key to .env.local" }` before Agora is called.
+`agent_id` is the v3 session ID from `session.start()`; `state` is `session.status`.
 
-Agent start (`/join`, sent by the SDK): preview endpoint with `agora-feature: avatar-actions`, and `properties.mllm`:
+Validation failures return `400`: missing fields, `channel_name` over 64 bytes, `requester_id` over 2147483647, or an SDK `V3ValidationError`. Server failures return `500` with `{ "error": string }`. A missing or blank `RIME_API_KEY` returns `500` with `{ "error": "RIME_API_KEY is required: add your Rime API key to .env.local" }` before Agora is called.
+
+Agent start (sent by the SDK): `POST https://agents.api.agora.io/v1/projects/{appid}/sessions/ephemeral` with `agora-feature: avatar-actions`. The `agent` part of the body:
 
 ```json
 {
-  "vendor": "rime",
-  "url": "wss://prism.api.rime.ai/v1/realtime",
-  "api_key": "<RIME_API_KEY>",
-  "params": { "voice": "aurora" },
-  "turn_detection": { "mode": "server_vad" },
-  "messages": [{ "role": "system", "content": "<ADA_PROMPT>" }],
-  "greeting_message": "<GREETING>"
+  "instructions": "<ADA_PROMPT>",
+  "greeting": { "mode": "text", "text": "<GREETING>" },
+  "pipeline": {
+    "mode": "realtime",
+    "mllm": {
+      "vendor": "rime",
+      "url": "wss://prism.api.rime.ai/v1/realtime",
+      "credential": { "mode": "byok", "fields": { "api_key": "<RIME_API_KEY>" } },
+      "params": { "voice": "aurora" }
+    },
+    "turn_detection": { "type": "server_vad" }
+  }
 }
 ```
 
-`properties.parameters` includes `data_channel: "rtm"`, `enable_error_message: true`, `enable_metrics: true` and `mllm_direct_audio: true`. No `asr`, `llm` or `tts` is sent.
+The body also carries `lifecycle: { idle_timeout_ms: 30000, max_duration_ms: 3600000 }` and `transport` (RTC channel, agent UID, `subscribe_uids`, `audio_scenario: "chorus"`, token). No STT, LLM or TTS stage and no v2 fields (`properties`, `parameters`, `advanced_features`, `mllm_direct_audio`) are sent.
 
 ### `POST /api/stop-conversation`
 
-Body (`StopConversationRequest`): `{ "agent_id": "..." }`.
+Body (`StopConversationRequest`): `{ "agent_id": "..." }` (the session ID).
 
 Responses:
 
 - `{ "success": true }`
-- `{ "success": true, "state": "already-stopping" }` for idempotent stop state
+- `{ "success": true, "state": "already-stopping" }` for 404 `TaskNotFound` or 409 `TaskNotRunning`/`TaskConflict`
 - `{ "error": string }` on failure
 
-The route stops through `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with `Authorization: agora token=<ConvoAI token>`, so the request goes to the preview endpoint with `agora-feature: avatar-actions`.
+The route calls `client.sessions.stop({ agentSessionId: agent_id })`, which sends `POST /v1/projects/{appid}/sessions/{id}:stop`. No feature header is needed to stop.
 
 ## Event/Data Interfaces
 
@@ -83,8 +90,8 @@ This is the complete `.env.local` contract.
 
 ## Test Coverage for Interfaces
 
-- `scripts/verify-api-contracts.ts` asserts token generation, input validation, the missing-`RIME_API_KEY` 500 (no `/join` call), the Rime Prism `/join` URL, header and body, and the preview-routed stop.
-- `lib/agent.test.ts` checks the start body against the real SDK; `lib/agent-config.test.ts` and `lib/metric-labels.test.ts` cover env parsing, the prompt and metric labels.
+- `scripts/verify-api-contracts.ts` mocks `fetch` and asserts token generation (RTC + RTM services only), input validation and RTC limits, the exact v3 start request (ephemeral URL, `agora-feature: avatar-actions`, `pipeline`/`mllm`/`credential`/`params`, `turn_detection`, `lifecycle`, `transport`, no v2 fields, no angle brackets in `instructions`) and stop by session ID (success, already stopped, failures, `:stop` URL).
+- `lib/agent.test.ts` checks the start body and the stop URL against the real SDK (`DRY_RUN=1 pnpm test` prints the start request); `lib/agent-config.test.ts` and `lib/metric-labels.test.ts` cover env parsing (including the missing-`RIME_API_KEY` error), the prompt and metric labels.
 
 ## Shared Client-Side Interfaces
 

@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { AgoraClient, Area, ExpiresIn } from 'agora-agents';
+import { AgoraClient, V3ValidationError } from 'agora-agents';
 import { ClientStartRequest, AgentResponse } from '@/types/conversation';
-import { DEFAULT_AGENT_UID } from '@/lib/agora';
+import {
+  DEFAULT_AGENT_UID,
+  isChannelTooLong,
+  isUidTooLarge,
+  MAX_CHANNEL_BYTES,
+  MAX_RTC_UID,
+} from '@/lib/agora';
 import { rimeConfigFromEnv } from '@/lib/agent-config';
 import { buildRimePrismAgent } from '@/lib/agent';
 
@@ -37,20 +43,28 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (isChannelTooLong(channel_name)) {
+      return NextResponse.json(
+        { error: `channel_name must not exceed ${MAX_CHANNEL_BYTES} bytes` },
+        { status: 400 },
+      );
+    }
+    if (isUidTooLarge(requester_id)) {
+      return NextResponse.json(
+        { error: `requester_id must not exceed ${MAX_RTC_UID}` },
+        { status: 400 },
+      );
+    }
 
     // --- 2. Build and start the agent ---
 
-    // AgoraClient authenticates API calls to the Agora Conversational AI service.
-    // area: change to Area.EU or Area.AP for European or Asia-Pacific deployments.
-    const client = new AgoraClient({
-      area: Area.US,
-      appId,
-      appCertificate,
-    });
+    // AgoraClient authenticates API calls to the Agora Conversational AI service
+    // at the global host, https://agents.api.agora.io.
+    const client = new AgoraClient({ appId, appCertificate });
 
-    // Rime Prism speech-to-speech agent with direct audio. The SDK routes
-    // `vendor: rime` sessions to the preview endpoint automatically; no extra
-    // headers or URLs are needed here.
+    // Rime Prism speech-to-speech agent, built in lib/agent.ts. Rime Prism is an
+    // early access provider: the SDK runs it as an ephemeral session and adds
+    // the `agora-feature: avatar-actions` header to the start request.
     const agent = buildRimePrismAgent(client, rime);
 
     // remoteUids restricts the agent to only process audio from this user
@@ -58,20 +72,25 @@ export async function POST(request: NextRequest) {
       channel: channel_name,
       agentUid,
       remoteUids: [requester_id],
-      enableStringUid: false,
       idleTimeout: 30,
-      expiresIn: ExpiresIn.hours(1),
+      maxDuration: 3600, // hard stop after one hour (seconds)
+      audioScenario: 'chorus', // web client → ultra-low-latency chorus profile
       debug: false, // enable debug to show restful API calls in the console
     });
 
-    const agentId = await session.start();
+    // start() returns the session ID, which the stop route needs.
+    const sessionId = await session.start();
 
     return NextResponse.json({
-      agent_id: agentId,
+      agent_id: sessionId,
       create_ts: Math.floor(Date.now() / 1000),
-      state: 'RUNNING',
+      state: session.status,
     } as AgentResponse);
   } catch (error) {
+    // The SDK rejects invalid input before it sends a request.
+    if (error instanceof V3ValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error('Error starting conversation:', error);
     return NextResponse.json(
       {

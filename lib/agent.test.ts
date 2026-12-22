@@ -1,86 +1,95 @@
 import assert from 'node:assert/strict';
 import { afterEach, test } from 'node:test';
 
-import { AgoraClient, Area, PREVIEW_API_BASE_URL, PreviewFeatures } from 'agora-agents';
+import { AgoraClient } from 'agora-agents';
 
 import { buildRimePrismAgent } from './agent';
 import { ADA_PROMPT, GREETING, rimeConfigFromEnv } from './agent-config';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Json = Record<string, any>;
-type Recorded = { url: string; feature: string | null; body: Json };
+type Recorded = { method: string; url: string; feature: string | null; body: Json };
 
+const APP_ID = 'a'.repeat(32);
 const originalFetch = globalThis.fetch;
+const originalBaseUrl = process.env.AGORA_AGENTS_V3_BASE_URL;
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalBaseUrl === undefined) delete process.env.AGORA_AGENTS_V3_BASE_URL;
+  else process.env.AGORA_AGENTS_V3_BASE_URL = originalBaseUrl;
 });
 
-/** Starts a session with the real SDK and records the /join request. */
-async function startAndRecord(): Promise<Recorded> {
+/** Starts and stops a session with the real SDK and records the v3 requests. */
+async function startAndRecord(): Promise<Recorded[]> {
+  // Check the SDK's default host, not one set in the shell.
+  delete process.env.AGORA_AGENTS_V3_BASE_URL;
   const requests: Recorded[] = [];
-  globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
-    const url = input instanceof Request ? input.url : String(input);
-    const headers = new Headers(input instanceof Request ? input.headers : init?.headers);
-    const raw = input instanceof Request ? await input.clone().text() : init?.body;
-    requests.push({ url, feature: headers.get('agora-feature'), body: JSON.parse(String(raw)) });
-    return new Response(JSON.stringify({ agent_id: 'agent-xyz', create_ts: 1, status: 'RUNNING' }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
+  globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    const raw = await request.text();
+    requests.push({
+      method: request.method,
+      url: request.url,
+      feature: request.headers.get('agora-feature'),
+      body: raw ? JSON.parse(raw) : null,
     });
+    return Response.json({ agent_session_id: 'session-xyz', create_ts: 1, status: 'starting' });
   }) as typeof fetch;
 
-  const client = new AgoraClient({
-    area: Area.US,
-    appId: 'a'.repeat(32),
-    appCertificate: 'b'.repeat(32),
-  });
+  const client = new AgoraClient({ appId: APP_ID, appCertificate: 'b'.repeat(32) });
   const rime = rimeConfigFromEnv({ RIME_API_KEY: 'rime-key' });
   const session = buildRimePrismAgent(client, rime).createSession({
     channel: 'room-1',
     agentUid: '1234',
     remoteUids: ['5678'],
-    enableStringUid: false,
     idleTimeout: 30,
+    maxDuration: 3600,
+    audioScenario: 'chorus',
   });
-  assert.equal(await session.start(), 'agent-xyz');
-  const joins = requests.filter((request) => request.url.endsWith('/join'));
-  assert.equal(joins.length, 1, 'expected one /join request');
-  return joins[0];
+  assert.equal(await session.start(), 'session-xyz');
+  await session.stop();
+  return requests;
 }
 
-test('start body: rime prism mllm with direct audio on the preview route', async () => {
-  const join = await startAndRecord();
+test('start body: rime prism ephemeral session with the avatar-actions feature', async () => {
+  const [start, stop] = await startAndRecord();
 
-  // Preview route: preview base URL and the Rime Prism gate.
-  assert.ok(join.url.startsWith(PREVIEW_API_BASE_URL), `expected preview URL, got ${join.url}`);
-  assert.equal(join.feature, PreviewFeatures.RimePrism);
+  // Early access provider: ephemeral session plus the feature header.
+  assert.equal(start.method, 'POST');
+  assert.equal(start.url, `https://agents.api.agora.io/v1/projects/${APP_ID}/sessions/ephemeral`);
+  assert.equal(start.feature, 'avatar-actions');
 
-  const props = join.body.properties;
-  for (const key of ['asr', 'llm', 'tts']) {
-    assert.ok(!(key in props), `speech-to-speech session must not send ${key}`);
-  }
-  assert.deepEqual(props.mllm, {
-    vendor: 'rime',
-    url: 'wss://prism.api.rime.ai/v1/realtime',
-    api_key: 'rime-key',
-    greeting_message: GREETING,
-    messages: [{ role: 'system', content: ADA_PROMPT }],
-    params: { voice: 'aurora' },
-    turn_detection: { mode: 'server_vad' },
+  const agent = start.body.agent;
+  assert.equal(agent.instructions, ADA_PROMPT);
+  assert.deepEqual(agent.greeting, { mode: 'text', text: GREETING });
+  assert.deepEqual(agent.pipeline, {
+    mode: 'realtime',
+    mllm: {
+      vendor: 'rime',
+      url: 'wss://prism.api.rime.ai/v1/realtime',
+      credential: { mode: 'byok', fields: { api_key: 'rime-key' } },
+      params: { voice: 'aurora' },
+    },
+    turn_detection: { type: 'server_vad' },
   });
+  assert.deepEqual(start.body.lifecycle, { idle_timeout_ms: 30000, max_duration_ms: 3600000 });
+  assert.equal(start.body.transport.audio_scenario, 'chorus');
 
-  assert.equal(props.advanced_features.enable_rtm, true);
-  assert.equal(props.advanced_features.enable_mllm, true);
-  assert.equal(props.parameters.data_channel, 'rtm');
-  assert.equal(props.parameters.enable_error_message, true);
-  assert.equal(props.parameters.enable_metrics, true);
-  assert.equal(props.parameters.mllm_direct_audio, true);
+  // v2-only fields are gone; the v3 API has no direct audio field yet.
+  const raw = JSON.stringify(start.body);
+  for (const field of ['properties', 'advanced_features', 'parameters', 'mllm_direct_audio', 'enable_rtm', 'data_channel']) {
+    assert.ok(!raw.includes(`"${field}"`), `v3 start body must not contain ${field}`);
+  }
+
+  // Stop by session ID needs no feature header.
+  assert.equal(stop.method, 'POST');
+  assert.equal(stop.url, `https://agents.api.agora.io/v1/projects/${APP_ID}/sessions/session-xyz:stop`);
 });
 
 // Dry run: prints the resolved start request without calling Agora.
 // Run with: DRY_RUN=1 pnpm test
 test('dry run prints the resolved start body', { skip: !process.env.DRY_RUN }, async () => {
-  const join = await startAndRecord();
-  const body = { ...join.body, properties: { ...join.body.properties, token: '<redacted>' } };
-  console.log(`POST ${join.url}\nagora-feature: ${join.feature}\n${JSON.stringify(body, null, 2)}`);
+  const [start] = await startAndRecord();
+  const body = { ...start.body, transport: { ...start.body.transport, token: '<redacted>' } };
+  console.log(`POST ${start.url}\nagora-feature: ${start.feature}\n${JSON.stringify(body, null, 2)}`);
 });

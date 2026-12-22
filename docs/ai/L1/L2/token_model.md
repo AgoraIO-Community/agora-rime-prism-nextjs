@@ -4,7 +4,7 @@
 
 ## The One Token Rule
 
-This recipe issues **one** token string per request that carries both RTC and RTM privileges. The builder used is `RtcTokenBuilder.buildTokenWithRtm` from `agora-token`. An RTC-only token does not authorize RTM login — using `buildTokenWithUid` will silently break RTM.
+This recipe issues **one** token string per request that carries both RTC and RTM privileges. The builder used is `generateClientToken` from `agora-agents`. It signs RTC and RTM only; the token carries no Conversational AI REST privilege. An RTC-only token does not authorize RTM login and will silently break RTM.
 
 ## Token Build
 
@@ -16,17 +16,17 @@ const uid = Number.isNaN(parsedUid) || parsedUid <= 0
   ? Math.floor(Math.random() * 9_999_000) + 1000
   : parsedUid;
 const channelName = searchParams.get('channel') || generateChannelName();
-const expirationTime = Math.floor(Date.now() / 1000) + EXPIRATION_TIME_IN_SECONDS;
+// isChannelTooLong(channelName) or isUidTooLarge(uid) -> 400
 
-const token = RtcTokenBuilder.buildTokenWithRtm(
-  APP_ID,
-  APP_CERTIFICATE,
+// RTC + RTM only: the browser joins the channel and reads agent events over RTM,
+// but this token cannot call the Conversational AI REST API.
+const token = generateClientToken({
+  appId: APP_ID,
+  appCertificate: APP_CERTIFICATE,
   channelName,
-  uid.toString(),
-  RtcRole.PUBLISHER,
-  expirationTime,
-  expirationTime,
-);
+  uid,
+  tokenExpire: EXPIRATION_TIME_IN_SECONDS,
+});
 
 return NextResponse.json({ token, uid: uid.toString(), channel: channelName });
 ```
@@ -36,7 +36,8 @@ Notes:
 - `uid` is stringified in the response but the browser parses it numerically before calling `useJoin`.
 - `uid=0`, negative UIDs, and missing UIDs all generate a non-zero UID. Agora RTC accepts `0` as auto-assign, but RTM login needs the token subject to match a concrete non-zero user ID.
 - `channel` is generated server-side when the caller omits it. The browser uses whatever the route returns.
-- `EXPIRATION_TIME_IN_SECONDS` is 1 hour — keep it aligned with the `expiresIn: ExpiresIn.hours(1)` value in `invite-agent/route.ts`.
+- `channel` over 64 UTF-8 bytes or `uid` over 2147483647 returns `400` (`isChannelTooLong` / `isUidTooLarge` in `lib/agora.ts`).
+- `EXPIRATION_TIME_IN_SECONDS` is 1 hour — keep it aligned with the `maxDuration: 3600` value in `invite-agent/route.ts`.
 
 ## Initial Distribution
 
@@ -73,13 +74,14 @@ Why two fetches?
 
 ## Verification Coverage
 
-`scripts/verify-api-contracts.ts` mocks `RtcTokenBuilder.buildTokenWithRtm` to return a sentinel string and asserts:
+`scripts/verify-api-contracts.ts` calls the real `generateClientToken`, decodes the AccessToken2 service list and asserts:
 
 - `200` status.
 - Response includes `token`, `uid`, `channel`, and `uid=0` returns a generated non-zero UID.
-- The mock received the requested channel and the UID as a string (arguments 3 and 4), and for `uid=0` the generated UID.
+- The token carries only the RTC and RTM services (no ConvoAI service), signed for the returned UID.
+- Over-limit channel or uid returns `400`; both limits exactly are accepted.
 
-If you change the builder signature or expiry, update the harness.
+If you change the builder or expiry, update the harness.
 
 ## Failure Modes
 

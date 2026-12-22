@@ -29,12 +29,13 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Messaging: `agora-rtm` for transcripts, agent state, metrics, and error events
 - Toolkit core: `agora-agent-client-toolkit` for `AgoraVoiceAI`, transcript helpers, and turn status
 - UI components: `agora-agent-uikit` for visualizer, transcript, and mic controls
-- Server SDK: `agora-agents` 2.21.0+ (first release with `RimePrism`) for managed agent session startup, installed from npm as `"agora-agents": "^2.21.0"`
+- Server SDK: `agora-agents` v3 for agent session start and stop and for the browser's RTC + RTM token (`generateClientToken`), installed from npm as `"agora-agents": "^3.0.0"`. The SDK v2 version lives on the `v2` branch
 - API routes: token generation, agent invite, and stop routes live in `app/api`
-- Default agent config: one speech-to-speech MLLM stage built in `lib/agent.ts` with `RimePrism` (sends `mllm.vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, `params.voice`, the prompt as the first `mllm.messages` entry and `turn_detection: { mode: "server_vad" }`). No ASR, LLM or TTS stage. `.env.local` needs Agora credentials plus `RIME_API_KEY` (optional `RIME_VOICE`, default `aurora`)
-- `parameters.mllm_direct_audio: true` is set in `lib/agent.ts`: caller audio goes straight to Prism. It needs `server_vad`, mono audio, SAL off and no SIP, and is fixed once the agent starts
-- Stop uses `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with a ConvoAI token; `client.stopAgent` cannot stop preview agents
-- Rime Prism is a preview model. The SDK routes every `mllm.vendor: rime` session to Agora's preview endpoint with `agora-feature: avatar-actions` automatically; no headers or URLs are set in the app. Rime TTS (`tts.vendor: rime`) is unrelated and stays on production
+- Default agent config: one speech-to-speech MLLM stage built in `lib/agent.ts` with `RimePrism` in a `pipeline.mode: realtime` pipeline (sends `mllm.vendor: rime`, the Prism URL `wss://prism.api.rime.ai/v1/realtime`, the key as `credential: { mode: 'byok', fields: { api_key } }`, `params.voice`, and the SDK default `pipeline.turn_detection: { type: 'server_vad' }`). The prompt and greeting are set on the `Agent` (`instructions`, `greeting`). No ASR, LLM or TTS stage. `.env.local` needs Agora credentials plus `RIME_API_KEY` (optional `RIME_VOICE`, default `aurora`)
+- No direct audio: the v2 version sent `parameters.mllm_direct_audio`, but the v3 API has no field for it yet, so this version uses the standard audio path. The `v2` branch keeps direct audio
+- Each start is an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`); `/api/invite-agent` returns the session ID as `agent_id`
+- Stop uses `client.sessions.stop({ agentSessionId: agent_id })` (`POST /v1/projects/{appid}/sessions/{id}:stop`); no feature header is needed to stop
+- Rime Prism is an Early Access (EAP) provider. The SDK detects it and adds `agora-feature: avatar-actions` to the start request automatically; no headers or URLs are set in the app. EAP providers run as ephemeral sessions only
 
 ## Supported Modes
 
@@ -43,7 +44,7 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 - Run from the repo root with `pnpm run dev`.
 - Next.js serves the app and the route handlers at `http://localhost:3000`.
 - Local credentials are read from `.env.local`, written by `agora init my-rime-agent --recipe agora-rime-prism-nextjs` (Agora keys), or copied from `env.local.example` and then updated with `agora project env write .env.local` (or `agora quickstart env write .`). Add `RIME_API_KEY` by hand.
-- `agora-agents` resolves to the published `agora-agents@^2.21.0` from npm (`pnpm install`).
+- `agora-agents` resolves to the published `agora-agents@^3.0.0` from npm (`pnpm install`; the lockfile pins 3.0.0).
 
 ### Vercel Deployment
 
@@ -60,23 +61,23 @@ The sections below (Start Here, Patterns, Anti-Patterns, etc.) remain the canoni
 
 ## Key Files
 
-- `app/api/generate-agora-token/route.ts`: issues RTC + RTM tokens for the browser user.
-- `app/api/invite-agent/route.ts`: validates the request and env (`rimeConfigFromEnv`), builds the agent with `buildRimePrismAgent` and starts the session.
+- `app/api/generate-agora-token/route.ts`: issues RTC + RTM tokens for the browser user with `generateClientToken`; rejects a channel over 64 bytes or a uid over 2147483647 with 400.
+- `app/api/invite-agent/route.ts`: validates the request and env (`rimeConfigFromEnv`), builds the agent with `buildRimePrismAgent` and starts an ephemeral session; returns 400 for over-limit RTC input or a `V3ValidationError`.
 - `lib/agent-config.ts`: `RIME_API_KEY` / `RIME_VOICE` parsing (`rimeConfigFromEnv`, `DEFAULT_RIME_VOICE`), `ADA_PROMPT` (the Ada persona, an agentic developer advocate from Agora) and `GREETING`; edit here for prompt, greeting or default voice.
-- `lib/agent.ts`: `buildRimePrismAgent`, the `Agent` with RTM, metrics, `mllm_direct_audio` and the `RimePrism` MLLM.
-- `app/api/stop-conversation/route.ts`: stops the agent session through the preview route (`createPreviewRoute` plus a ConvoAI token).
+- `lib/agent.ts`: `buildRimePrismAgent`, the `Agent` with `instructions`, `greeting` and the `RimePrism` MLLM.
+- `app/api/stop-conversation/route.ts`: stops the session by ID with `client.sessions.stop`; 404 `TaskNotFound` and 409 `TaskNotRunning`/`TaskConflict` return `{ success: true, state: 'already-stopping' }`.
 - `components/LandingPage.tsx`: session bootstrap (token fetch, then agent invite and RTM login/subscribe in parallel, before the conversation mounts and joins RTC), provider wiring, and conversation lifecycle.
 - `components/ConversationComponent.tsx`: RTC join, mic publication, `AgoraVoiceAI` init, transcript state, and renewals.
 - `components/QuickstartConversationLayout.tsx`: in-call header, transcript rail, and controls dock.
 - `components/QuickstartPipelineMetrics.tsx`: the single Rime Prism stage chip from `AGENT_METRICS`, labelled through `lib/metric-labels.ts`.
 - `components/QuickstartPreCallCard.tsx`: start button and the "Try saying" openers (`OPENERS`).
 - `components/QuickstartTranscriptPanel.tsx`: live transcript rail.
-- `lib/agora.ts`: shared agent UID defaults.
+- `lib/agora.ts`: shared agent UID default and RTC limits (`MAX_CHANNEL_BYTES`, `MAX_RTC_UID`, `isChannelTooLong`, `isUidTooLarge`).
 - `lib/conversation.ts`: transcript normalization and visualizer state mapping.
 - `lib/metric-labels.ts`: `describeMetric`; shows Prism's `ttfb` as `TTFB` with a tooltip saying it is not end-to-end latency.
 - `env.local.example`: local environment template.
-- `scripts/verify-api-contracts.ts`: route contract verification, including the Rime Prism `/join` body, preview routing, the missing-`RIME_API_KEY` 500 and the preview-routed stop.
-- `lib/*.test.ts`: unit tests (`pnpm test`) for agent config, metric labels and the SDK start body; `DRY_RUN=1 pnpm test` prints the start request.
+- `scripts/verify-api-contracts.ts`: route contract verification, including the exact v3 ephemeral start (URL, `agora-feature: avatar-actions`, body), RTC limits, token services and stop by session ID.
+- `lib/*.test.ts`: unit tests (`pnpm test`) for agent config (including the missing-`RIME_API_KEY` error), metric labels and the SDK start and stop requests; `DRY_RUN=1 pnpm test` prints the start request.
 
 ## Patterns
 
@@ -129,19 +130,18 @@ useEffect(() => {
 
 ### Tokens and Styling
 
-- RTM token access must come from `RtcTokenBuilder.buildTokenWithRtm`; a standard RTC-only token does not grant RTM access.
+- RTM token access must come from `generateClientToken` (from `agora-agents`), which signs RTC and RTM but no Conversational AI REST privilege; a standard RTC-only token does not grant RTM access.
 - Tailwind must scan uikit classes with `./node_modules/agora-agent-uikit/dist/**/*.{js,mjs}` in `tailwind.config.ts`.
 
 ## Working Rules
 
 - Prefer the smallest change that keeps the recipe copyable and production-style.
 - Keep RTC client creation StrictMode-safe with `useRef`, not `useMemo`.
-- Keep token generation on `RtcTokenBuilder.buildTokenWithRtm`.
+- Keep token generation on `generateClientToken`.
 - Keep transcript UID remapping aligned with the toolkit sentinel behavior.
 - `RIME_API_KEY` is a required server-side env var; keep it out of client bundles.
 - Never label the `ttfb` metric as latency; it is measured inside the agent.
 - Follow Rime's Prism prompting guide when editing `ADA_PROMPT`: keep the speech rules first, describe behaviour instead of quoting phrases (Prism repeats quoted phrases; `lib/agent-config.test.ts` rejects double quotes in the prompt), and keep the rules against re-introducing herself or repeating earlier answers.
-- Keep `parameters.mllm_direct_audio: true` only while the session meets its requirements (`server_vad`, mono, SAL off, no SIP).
 - Keep README, AGENTS, and `docs/ai/` aligned with implementation changes.
 
 ## Commands
@@ -185,7 +185,7 @@ pnpm run build
 - Do not call `localMicrophoneTrack.close()` manually; it breaks hook ownership.
 - Do not remove the `isReady` guard.
 - Do not set `reactStrictMode: false` as a workaround.
-- Do not replace `RtcTokenBuilder.buildTokenWithRtm` with an RTC-only token builder.
+- Do not replace `generateClientToken` with an RTC-only token builder.
 - Do not hide SDK requirements only in the root pointer file that redirects to this guide; all agent-facing guidance belongs in `AGENTS.md`.
 
 ## Done Criteria

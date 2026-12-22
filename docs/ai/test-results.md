@@ -27,3 +27,7 @@ Verification record, 2026-12-17. Docs reviewed against the code on the same date
 
 - `pnpm run build` and the full `pnpm run verify` in this pass.
 - `agora init --recipe agora-rime-prism-nextjs` against the recipes catalog.
+
+## 2026-12-22: move to SDK v3
+
+The entries above were recorded against `agora-agents` 2.21.0; that version, with direct audio, is kept on the `v2` branch. This branch uses `agora-agents` `^3.0.0` (lockfile 3.0.0): each start is an ephemeral session with the `agora-feature: avatar-actions` header, stop is `client.sessions.stop` by session ID, the token route uses `generateClientToken`, and the agent uses the standard audio path because the v3 API has no direct audio field yet. `pnpm test` and `pnpm run verify:api` now assert the v3 start and stop requests.
