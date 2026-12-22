@@ -94,14 +94,14 @@ Bootstrap behavior:
 ## Workflow: Change the Rime Voice
 
 1. Set `RIME_VOICE` in `.env.local` (unset or blank uses `aurora`). It is sent as `mllm.params.voice`.
-2. To change the prompt or greeting, edit `lib/agent-config.ts`. To change `RimePrism` options, edit `lib/agent.ts`. `RimePrism` sends `vendor: rime` and defaults the Prism URL and `turn_detection: { mode: "server_vad" }`.
+2. To change the prompt or greeting, edit `lib/agent-config.ts`. To change `RimePrism` options, edit `lib/agent.ts`. The prompt and greeting are passed to `new Agent({ client, instructions, greeting })`. `RimePrism` sends `vendor: rime` and defaults the Prism URL; the SDK sends `pipeline.turn_detection: { type: "server_vad" }`.
 3. If you change the default voice or the body, update `lib/agent.test.ts` and `scripts/verify-api-contracts.ts`.
 4. Re-run `pnpm run verify` before shipping.
 
 ## Workflow: Upgrade the SDK
 
-1. Change the `agora-agents` range in `package.json` (currently `^2.21.0`) if needed.
-2. Run `pnpm install` to refresh the lockfile. A release newer than `minimumReleaseAge` needs a `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`, as `agora-agents@2.21.0` has.
+1. Change the `agora-agents` range in `package.json` (currently `^3.0.0`) if needed.
+2. Run `pnpm install` to refresh the lockfile. A release newer than `minimumReleaseAge` needs a `minimumReleaseAgeExclude` entry in `pnpm-workspace.yaml`.
 3. Run `pnpm run verify`.
 
 ## Workflow: Docs Refresh After Runtime Changes

@@ -18,9 +18,9 @@ types/               Shared TypeScript route/component contracts
 
 ## API Route Ownership (`app/api`)
 
-- `generate-agora-token/route.ts`: builds RTC+RTM token via `buildTokenWithRtm`.
-- `invite-agent/route.ts`: validates input/env (`rimeConfigFromEnv`), builds the agent with `buildRimePrismAgent`, starts the session.
-- `stop-conversation/route.ts`: stops the agent through `createPreviewRoute(client, [PreviewFeatures.RimePrism])` with a ConvoAI token; handles idempotent already-stopping cases.
+- `generate-agora-token/route.ts`: builds RTC+RTM token via `generateClientToken`; rejects over-limit channel/uid with 400.
+- `invite-agent/route.ts`: validates input/env (`rimeConfigFromEnv`), validates RTC limits, builds the agent with `buildRimePrismAgent`, starts an ephemeral session and returns the session ID.
+- `stop-conversation/route.ts`: stops the session by ID (`client.sessions.stop`); handles idempotent already-stopping cases.
 
 ## Client Ownership (`components`)
 
@@ -33,9 +33,9 @@ types/               Shared TypeScript route/component contracts
 
 ## Shared Logic (`lib`)
 
-- `agora.ts`: default constants (`DEFAULT_AGENT_UID`).
+- `agora.ts`: default constants (`DEFAULT_AGENT_UID`) and RTC limits (`MAX_CHANNEL_BYTES`, `MAX_RTC_UID`, `isChannelTooLong`, `isUidTooLarge`).
 - `agent-config.ts`: pure config, no SDK calls. `rimeConfigFromEnv` (requires `RIME_API_KEY`, `RIME_VOICE` default `aurora`), `DEFAULT_RIME_VOICE`, `ADA_PROMPT`, `GREETING`.
-- `agent.ts`: `buildRimePrismAgent(client, rime)`, the `Agent` with RTM, metrics, `mllm_direct_audio` and the `RimePrism` MLLM.
+- `agent.ts`: `buildRimePrismAgent(client, rime)`, the `Agent` with `instructions`, `greeting` and the `RimePrism` MLLM.
 - `metric-labels.ts`: `describeMetric` / `formatMetricName`; labels `ttfb` as `TTFB` with a tooltip that it is not end-to-end latency.
 - `*.test.ts`: unit tests run by `pnpm test` (`node --test` via `tsx`).
 - `conversation.ts`: transcript normalization, spacing cleanup, timestamp normalization, visualizer state mapping.

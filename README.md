@@ -2,7 +2,7 @@
 
 A Next.js voice agent on Rime Prism, a speech-to-speech model from [Rime](https://rime.ai), running on Agora Conversational AI Engine. You talk, the agent (Ada, an agentic developer advocate from Agora) answers in a Rime voice, and the page shows a live transcript, agent state and the `TTFB` metric that Prism reports. Built with the [`agora-agents`](https://www.npmjs.com/package/agora-agents) TypeScript SDK and its `RimePrism` vendor.
 
-Rime Prism is a preview model. The SDK routes every session whose MLLM vendor is `rime` to Agora's preview endpoint for you; you only supply credentials. It requires `agora-agents` 2.21.0 or later (see [SDK version](#sdk-version)).
+Built on `agora-agents` v3 (see [SDK version](#sdk-version)). Rime Prism is an Early Access (EAP) provider: each start is an ephemeral session, and the SDK adds the `agora-feature: avatar-actions` header for you, so you only supply credentials. Your Agora project must be entitled to the feature. The SDK v2 version of this recipe lives on the `v2` branch.
 
 ## Pipeline
 
@@ -10,7 +10,7 @@ Prism is a single speech-to-speech stage: there are no separate ASR, LLM and TTS
 
 | Stage | Vendor class | Configuration | Credentials |
 | --- | --- | --- | --- |
-| MLLM (speech to speech) | `RimePrism` | voice `aurora` (default), server VAD turn detection, direct audio | `RIME_API_KEY` |
+| MLLM (speech to speech) | `RimePrism` | voice `aurora` (default), server VAD turn detection | `RIME_API_KEY` |
 
 ## Prerequisites
 
@@ -18,7 +18,7 @@ Prism is a single speech-to-speech stage: there are no separate ASR, LLM and TTS
 - The [Agora CLI](https://github.com/AgoraIO-Community/cli) (optional, but the fastest path).
 - An Agora project with an App ID, an App Certificate and Conversational AI enabled ([Agora Console](https://console.agora.io)).
 - A Rime API key.
-- `agora-agents` 2.21.0 or later, installed from npm by `pnpm install` (see [SDK version](#sdk-version)).
+- `agora-agents` 3.x, installed from npm by `pnpm install` (see [SDK version](#sdk-version)).
 
 ## Run with the Agora CLI
 
@@ -73,22 +73,20 @@ If `RIME_API_KEY` is missing or blank, `POST /api/invite-agent` returns `500` wi
 ## How it works
 
 - The browser requests an RTC + RTM token from `/api/generate-agora-token`. It then calls `POST /api/invite-agent` and logs in to RTM (and subscribes to the channel) in parallel. Once both finish, it mounts the conversation view, joins the RTC channel and publishes the microphone. A failed invite is non-fatal: the call view still opens with a warning.
-- `POST /api/invite-agent` reads the Rime settings with `rimeConfigFromEnv` in [`lib/agent-config.ts`](./lib/agent-config.ts), builds the agent with `buildRimePrismAgent` in [`lib/agent.ts`](./lib/agent.ts) and starts it. The system prompt and greeting live in `lib/agent-config.ts` and are set on the MLLM.
-- `RimePrism` sends `mllm.vendor: "rime"` with the Prism URL (`wss://prism.api.rime.ai/v1/realtime`), the voice in `params.voice`, the prompt as the first `mllm.messages` entry and `turn_detection: { mode: "server_vad" }`. The URL and turn detection are SDK defaults.
-- Because the vendor is `rime`, the SDK sends the session to Agora's preview endpoint automatically. Rime text-to-speech (`tts.vendor: rime`) is unrelated and stays on production.
+- `POST /api/invite-agent` reads the Rime settings with `rimeConfigFromEnv` in [`lib/agent-config.ts`](./lib/agent-config.ts), builds the agent with `buildRimePrismAgent` in [`lib/agent.ts`](./lib/agent.ts) and starts an ephemeral session (`POST /v1/projects/{appid}/sessions/ephemeral`). It returns the session ID as `agent_id`. The system prompt and greeting live in `lib/agent-config.ts` and are set on the `Agent` (`instructions`, `greeting`).
+- The pipeline is `pipeline.mode: realtime` with one `mllm`. `RimePrism` sends `vendor: "rime"` with the Prism URL (`wss://prism.api.rime.ai/v1/realtime`), the key as `credential: { mode: "byok", fields: { api_key } }` and the voice in `params.voice`; the SDK sends `pipeline.turn_detection: { type: "server_vad" }`. The URL and turn detection are SDK defaults.
+- Rime Prism is an Early Access provider, so the SDK adds `agora-feature: avatar-actions` to the start request automatically. EAP providers run as ephemeral sessions only; the SDK rejects saving them as reusable agents.
 - Audio flows over RTC. Transcripts, agent state, metrics and errors arrive over RTM.
-- `POST /api/stop-conversation` stops the agent through the preview route, `createPreviewRoute(client, [PreviewFeatures.RimePrism])`, with a ConvoAI token, because `client.stopAgent` only targets the production endpoint.
+- `POST /api/stop-conversation` stops the session by ID with `client.sessions.stop` (`POST /v1/projects/{appid}/sessions/{id}:stop`). No feature header is needed to stop.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./system-architecture-dark.svg">
   <img src="./system-architecture.svg" alt="System architecture">
 </picture>
 
-## How direct audio works
+## Audio path
 
-[`lib/agent.ts`](./lib/agent.ts) sets `parameters.mllm_direct_audio: true`. This sends the caller's audio straight to Prism instead of through Agora's audio pipeline. In our tests it cut about 250–300 ms from the time between the end of the caller's speech and the agent's first audio.
-
-Direct audio needs `turn_detection.mode` `server_vad`, mono audio, SAL (selective attention locking) off and no SIP or telephony. This session meets all four. The setting is fixed when the agent starts; an update call cannot change it. The SDK never turns it on by itself, so remove it from `parameters` if you need a setup that does not meet the requirements.
+This version uses Agora's standard audio path. The SDK v2 version sent `parameters.mllm_direct_audio: true`, which streams the caller's audio straight to Prism; the v3 API has no field for it yet. The `v2` branch keeps direct audio.
 
 ## Turn-taking and what to say
 
@@ -106,7 +104,7 @@ The prompt follows Rime's [Prism prompting guide](https://docs.rime.ai/docs/pris
 
 - **Speech rules come first.** Everything Ada says is heard, not read, so the prompt opens with how to speak: plain conversational sentences, no markdown, lists or symbols, and short replies.
 - **Describe behaviour instead of quoting phrases.** Prism tends to repeat phrases that appear in quotes in its instructions, so the prompt says what Ada should do rather than giving her lines to say.
-- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model with direct audio, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
+- **Keep the conversation moving.** Ada does not re-introduce herself or repeat earlier answers, and answers briefly when the caller only reacts. Whenever the caller asks who she is, how she works or how the demo is built, she explains the setup (Rime's Prism speech-to-speech model, the Agora Agents SDK server, the Agora channel and RTM transcripts), without volunteering it otherwise. She has no tools or live data, and the prompt says so.
 
 The prompt is where you change the persona: edit `ADA_PROMPT` and `GREETING` in [`lib/agent-config.ts`](./lib/agent-config.ts). Keep the speech rules at the top, and describe any new behaviour rather than quoting lines for Ada to say.
 
@@ -115,7 +113,6 @@ The prompt is where you change the persona: edit `ADA_PROMPT` and `GREETING` in 
 - Prompt and greeting: `ADA_PROMPT` and `GREETING` in [`lib/agent-config.ts`](./lib/agent-config.ts).
 - Voice: `RIME_VOICE` (default `aurora`, `DEFAULT_RIME_VOICE` in `lib/agent-config.ts`).
 - Openers: `OPENERS` in [`components/QuickstartPreCallCard.tsx`](./components/QuickstartPreCallCard.tsx).
-- Region: change `Area.US` in the invite and stop routes together.
 
 ## Muting
 
@@ -135,7 +132,7 @@ pnpm run verify:api
 pnpm run build
 ```
 
-`pnpm run verify` runs `pnpm run doctor` and then these. `doctor` needs `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` in `.env.local`. `pnpm test` and `verify:api` mock the network and make no calls to Agora or Rime. To print the resolved start request (preview URL, `agora-feature` header and body, with the token redacted), run:
+`pnpm run verify` runs `pnpm run doctor` and then these. `doctor` needs `NEXT_PUBLIC_AGORA_APP_ID`, `NEXT_AGORA_APP_CERTIFICATE` and `RIME_API_KEY` in `.env.local`. `pnpm test` and `verify:api` mock the network and make no calls to Agora or Rime. They check the exact v3 start request (ephemeral URL, `agora-feature` header, pipeline, turn detection, lifecycle, transport, no v2 fields) and stop by session ID; `verify:api` also checks RTC limits and token services. To print the resolved start request (ephemeral URL, `agora-feature` header and body, with the token redacted), run:
 
 ```bash
 DRY_RUN=1 pnpm test
@@ -143,13 +140,13 @@ DRY_RUN=1 pnpm test
 
 ## SDK version
 
-Rime Prism requires `agora-agents` 2.21.0 or later, the first release with `RimePrism`. `package.json` depends on the published release:
+This version uses the `agora-agents` v3 SDK. `package.json` depends on the published release:
 
 ```json
-"agora-agents": "^2.21.0"
+"agora-agents": "^3.0.0"
 ```
 
-`pnpm-workspace.yaml` excludes `agora-agents@2.21.0` from `minimumReleaseAge`, so the fresh release installs without waiting.
+To add it to your own app, pin the major version: `npm install agora-agents@3`. 3.0.0 is on the `next` dist-tag, so `npm install agora-agents` without a version still installs 2.x. The SDK v2 version of this recipe lives on the `v2` branch.
 
 ## Deploy
 
@@ -162,10 +159,10 @@ The included `Dockerfile` builds a standalone production image.
 - Agent does not join, or transcripts are missing: run `agora project doctor --deep`.
 - `/api/invite-agent` returns `RIME_API_KEY is required`: add `RIME_API_KEY` to `.env.local` and restart the dev server.
 - A second session fails to start: a Rime API key allows one concurrent session. The start can be rejected (for example with HTTP `429`; `/api/invite-agent` returns it as `500` with the upstream error message), or the agent never joins. End the other session, or, if its caller already left, wait about 30 s (`idleTimeout`) for that agent to leave the channel, then retry.
-- The session does not go to the preview endpoint: Rime Prism needs `agora-agents` 2.21.0 or later for the automatic preview routing.
+- Start returns 400 or 403 from Agora: check that your Agora project is entitled to the Rime Prism Early Access feature (`avatar-actions`). A 400 can also be an invalid request rejected by the SDK, or a channel name over 64 bytes or a `requester_id` over 2147483647.
 - The agent answers before you finish: server VAD ends your turn at short pauses. Pause less, or keep pauses short, mid-sentence.
 - The agent declines to check the weather or news: expected. Prism has no tools or live data.
-- RTM login fails: keep `RtcTokenBuilder.buildTokenWithRtm` in the token route. An RTC-only token cannot log in to RTM.
+- RTM login fails: keep `generateClientToken` from `agora-agents` in the token route. It signs RTC and RTM; an RTC-only token cannot log in to RTM.
 - Agent joins but never speaks: check `RIME_API_KEY`, and that `RIME_VOICE` is a valid Rime voice (or unset).
 - Transcript speakers inverted: check the `uid === "0"` remap in `normalizeTranscript` in [`lib/conversation.ts`](./lib/conversation.ts), called from [`components/ConversationComponent.tsx`](./components/ConversationComponent.tsx).
 

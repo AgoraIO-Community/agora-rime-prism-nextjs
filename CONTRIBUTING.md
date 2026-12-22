@@ -26,7 +26,7 @@ cd agora-rime-prism-nextjs
 pnpm install
 ```
 
-This installs `agora-agents` 2.21.0 or later from npm (see "SDK version" in `README.md`).
+This installs `agora-agents` 3.x from npm (see "SDK version" in `README.md`).
 
 3. Set up your environment variables:
 
